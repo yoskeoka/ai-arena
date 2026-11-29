@@ -323,3 +323,39 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
+
+  publish-deploy-result:
+    needs: [prepare, deploy-staging]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+          (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout release workflow code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - name: Write staging deploy result
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          SHOULD_DEPLOY: ${{ needs.prepare.outputs.should_deploy }}
+          DEPLOY_RESULT: ${{ needs.deploy-staging.result }}
+          TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
+        with:
+          script: |
+            const { writeFileSync } = require("node:fs");
+            const { join } = require("node:path");
+            const { createDeployResult, resultFile } = require("./tools/dev/staging-deploy-result.cjs");
+            const result = createDeployResult(process.env.SHOULD_DEPLOY, process.env.DEPLOY_RESULT, process.env.TARGET_SHA);
+            writeFileSync(join(process.env.RUNNER_TEMP, resultFile), JSON.stringify(result));
+
+      - name: Upload staging deploy result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: staging-deploy-result-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/staging-deploy-result.json
+          if-no-files-found: error

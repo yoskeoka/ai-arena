@@ -225,6 +225,20 @@ staging の remote smoke は deploy 済み frontend への接続、backend の e
 operator API の mutation、fixture ZIP、machine account、OIDC、test auth、game / bot registration、match、
 ranking は remote smoke の責務外であり、local または CI の auth-mock lane が継続して検証する。
 
+staging release の完了後、自動検証はその実行回の配備結果に従う。
+
+| 配備結果 | 自動検証の観測結果 |
+| --- | --- |
+| 意図的な見送り | smoke をスキップし、見送り理由と上流 release run を表示する |
+| 配備完了 | 実際に配備した完全な commit SHA を表示し、その SHA で read-only smoke を実行する |
+| 失敗またはキャンセル | smoke を実行せず、上流 release run の結果を表示する |
+| 成功した release の配備結果を確認できない | 準備段階で配備結果の取得または検証エラーを表示し、smoke を実行しない |
+
+手動配備でも、配備を指定した SHA を自動検証の対象とする。手動検証では、指定された完全 SHA または
+一意な短縮 SHA を完全 SHA に解決し、指定された URL で同じ version と readiness の検査を行う。
+production への昇格には対象の完全 SHA と remote smoke の成功が記録された証跡が必要である。
+見送りによる workflow の成功は、昇格条件を満たさない。
+
 ## Public Liveness と Worker Readiness
 
 backend は認証 middleware の外に public、read-only な `GET /healthz` を提供する。wire response の正本は

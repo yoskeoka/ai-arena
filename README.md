@@ -90,15 +90,23 @@ For the Phase 6 online-service lane, the required release path is:
 2. Merge the PR only after the required CI lanes are green.
    - at minimum, confirm `go-ci` and `operator-ui-browser`
 3. After the PR is merged, wait for the merged commit SHA to pass the push-triggered CI workflows on `main`.
-   - once they are all green, the repo-owned staging deploy and staging verification automation runs for that same SHA
+   - for release changes, the staging verification workflow runs remote smoke for the deployed SHA
+   - for docs-only and other non-release changes, the verification summary explains the skip and the smoke job is skipped
 4. Release that same verified commit SHA to production by creating a GitHub Release or otherwise pushing a tag for it.
    - the repo-owned production release automation runs for the tag SHA
    - the tag must point to a commit that is already in `origin/main`
    - success requires the serving backend to report that exact full SHA and an `OK` API/worker readiness state
    - if target verification fails, automation may verify one backend rollback to the captured previous SHA, but the release remains failed
 
-Do not create the production tag unless the automatic staging verification workflow passed for that same SHA.
-The detailed dispatch, rollback, and evidence rules live in `docs/development/platform-service-online-deploy.md`.
+Before creating a production tag, confirm that `verify-staging` ran remote smoke successfully and that its summary
+records the full SHA the tag will point to.
+
+To deploy a specific commit, dispatch `online-release-staging` with its full or unique short SHA as `commit_sha`.
+The automatic smoke uses the SHA recorded by that deployment. For runs predating the deploy result artifact, check
+the deployment summary and the staging backend's `/version`, then dispatch `online-release-staging-verify` with the
+deployed SHA and the staging URLs if you need new smoke evidence. Manual verification also accepts a full or unique
+short SHA and allows frontend and backend URL overrides.
+See `docs/development/platform-service-online-deploy.md` for dispatch, rollback, and evidence details.
 
 ## Japanese textlint
 
