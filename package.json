@@ -6,7 +6,7 @@
     "textlint:file": "./tools/run-textlint.sh"
   },
   "devDependencies": {
-    "textlint": "15.7.1",
+    "textlint": "16.1.2",
     "textlint-rule-preset-ai-writing": "1.1.0"
   }
 }
