@@ -573,13 +573,13 @@ staging verification workflow は local / CI lane と acceptance surface をそ�
 
 - frontend へ接続できること
 - backend `GET /version` が verified commit SHA と完全一致すること
+- backend `GET /healthz` の API と worker が両方とも `OK` を返すこと
 - 匿名 backend `GET /auth/session` が auth enabled / unauthenticated を返すこと
 - 匿名 browser の `/operator` が login route へ redirect すること
 
 remote verification は read-only boundary に限定する。protected operator API、bundle upload、fixture ZIP、
 machine account、OIDC、`OPERATOR_UI_TEST_AUTH`、registration、bot creation、match enqueue、ranking は対象外で、
-local / CI auth-mock lane が検証を継続する。`/healthz` の worker component は staging verification の成功条件に
-含めない。
+local / CI auth-mock lane が検証を継続する。
 
 staging verification workflow は少なくとも次を artifact として残す。
 
@@ -594,11 +594,14 @@ verification 成功後、workflow summary には次を明記する。
 - verified staging backend URL
 - artifact location
 
-auto trigger contract:
+自動検証は `online-release-staging` の完了時に起動し、上流 run と試行番号を summary に記録する。
 
-- upstream `online-release-staging` run が `success` のときだけ自動起動する
-- verify 対象 SHA は upstream staging run の `head_sha` をそのまま使う
-- default target URL は repo inventory に記録した staging frontend/backend URL とする
+- 配備が完了した場合、その実行回の `staging-deploy-result-<run_attempt>` に記録された完全 SHA を
+  checkout と remote smoke に使う。URL は repo inventory の staging frontend/backend を使う。
+- リリース対象外の変更だけで配備を見送った場合、summary に理由が表示され、`verify-staging` は `skipped` になる。
+- 上流 run が失敗またはキャンセルされた場合、summary に上流の結果が表示され、`verify-staging` は起動しない。
+- 上流 run が成功しても、その実行回の配備結果が取得できない場合や内容が不正な場合は `prepare` が失敗する。
+  過去の試行の配備結果は使わない。
 
 ### Production Release Contract
 
@@ -815,8 +818,12 @@ release operator は次の順で実行する。
      全件 `success` を待つ
 4. staging deploy
    - `online-release-staging.yml` が同じ merged SHA で自動起動する
+   - 手動配備では `online-release-staging.yml` の `commit_sha` に完全 SHA または一意な短縮 SHA を指定する。
+     自動検証は、手動配備の実行 ref と異なる場合も、配備結果に記録された SHA を使う
 5. staging verification
-   - `online-release-staging-verify.yml` が同じ SHA で自動起動する
+   - `online-release-staging-verify.yml` の `verify-staging` で remote smoke が成功し、その summary に
+     配備した完全 SHA が記録されたことを確認する
+   - 配備の見送りは `deploy-staging` と `verify-staging` の `skipped` および検証 summary の理由で確認する
    - schema change を含む release では staging DB migration apply が summary に残ることを確認する
    - exact `/version` の後に `/healthz` の API / worker readiness が確認されていることを確認する
 6. production release
@@ -829,7 +836,14 @@ release operator は次の順で実行する。
    - legacy `/version` backend の bootstrap は、maintenance window で `previous_commit_sha` を指定した manual
      dispatch だけで行う
 
-staging verification が failed の間は production tag を作らない。
+production tag は、対象の完全 SHA で remote smoke が成功した証跡を確認してから作る。
+
+配備結果の記録を導入する前の run を確認する場合は、上流 run の `deploy-staging` と配備 summary で
+配備した完全 SHA を調べ、現在の staging backend の `/version` と照合する。
+検証の証跡が必要な場合は、`online-release-staging-verify.yml` を手動で起動し、`commit_sha` に現在配備済みの
+完全 SHA または一意な短縮 SHA を指定する。既定の URL と異なる環境を検証する場合は
+`frontend_url` と `backend_url` を指定する。
+backend が解決後の完全 SHA と異なる値を返した場合、remote smoke は失敗する。
 
 ## Required Evidence
 
