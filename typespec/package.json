@@ -7,10 +7,10 @@
     "test:normalize-empty-client-context": "node --test tools/normalize-empty-client-context.test.mjs"
   },
   "devDependencies": {
-    "@typespec/compiler": "1.13.0",
+    "@typespec/compiler": "1.16.0",
     "@typespec/http": "1.13.0",
     "@typespec/http-client-js": "0.15.0",
-    "@typespec/openapi3": "1.13.0",
+    "@typespec/openapi3": "1.16.0",
     "@typespec/rest": "0.83.0",
     "prettier": "3.9.4"
   }
