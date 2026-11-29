@@ -112,7 +112,8 @@
       `0096-operator-ui-browser-playwright-hang-runtime-alignment`、`0119-staging-game-registry-persistence-memory-cache`、
       `0124-operator-registration-and-bot-cleanup`
     - active issue: `0040-legacy-ai-submission-retirement`、`0041-staging-production-observability-evidence-gap`、
-      `0119-staging-owned-bot-list-persistence`
+      `0119-staging-owned-bot-list-persistence`、`0124-production-render-queue-schema-missing`、
+      `0125-staging-verify-runs-when-deploy-is-skipped`
 - [ ] Phase 8: public な external game state を読み取る観戦用ビジュアライザを整える
   - child item: public game state を取得・配信する API / artifact 契約を固める
   - child item: first delivery では認証なしの exported-state-only API と snapshot polling 読み取り導線を整える
