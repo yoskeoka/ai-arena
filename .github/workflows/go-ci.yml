@@ -24,6 +24,9 @@ on:
       - "**/*.go"
       - "internal/platform/service/postgres/**"
 
+permissions:
+  contents: read
+
 jobs:
   go-test-file-backed:
     runs-on: ubuntu-latest

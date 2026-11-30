@@ -31,6 +31,9 @@ on:
       - "testdata/ai/janken/**"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   go-wasm:
     runs-on: ubuntu-latest

@@ -25,6 +25,9 @@ env:
   PRODUCTION_FRONTEND_URL: https://ai-arena.pages.dev
   PRODUCTION_BACKEND_URL: https://ai-arena-service.onrender.com
 
+permissions:
+  contents: read
+
 jobs:
   prepare:
     runs-on: ubuntu-latest
