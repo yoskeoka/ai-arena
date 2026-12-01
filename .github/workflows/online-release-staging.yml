@@ -18,8 +18,14 @@ env:
   STAGING_FRONTEND_URL: https://staging.ai-arena.pages.dev
   STAGING_BACKEND_URL: https://ai-arena-staging-p4ml.onrender.com
 
+permissions:
+  contents: read
+
 jobs:
   prepare:
+    permissions:
+      actions: read
+      contents: read
     runs-on: ubuntu-latest
     outputs:
       should_deploy: ${{ steps.prepare.outputs.should_deploy }}

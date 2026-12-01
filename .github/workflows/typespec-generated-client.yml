@@ -24,6 +24,9 @@ on:
       - ".github/workflows/typespec-generated-client.yml"
       - ".github/workflows/online-release-staging.yml"
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
