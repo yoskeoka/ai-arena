@@ -24,7 +24,7 @@ require (
 	github.com/luikyv/go-oidc v0.25.0
 	github.com/tetratelabs/wazero v1.12.0
 	golang.org/x/mod v0.43.0
-	golang.org/x/oauth2 v0.36.0
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (
