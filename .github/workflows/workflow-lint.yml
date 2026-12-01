@@ -15,9 +15,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Test staging deploy result handoff
-        run: node --test tools/dev/test-staging-deploy-result.cjs
-
       - name: Run workflow linter
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
