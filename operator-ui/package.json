@@ -21,12 +21,12 @@
   },
   "dependencies": {
     "@typespec/ts-http-runtime": "0.3.11",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "uri-template": "2.0.0"
   },
   "devDependencies": {
-    "@types/react": "19.1.8",
+    "@types/react": "19.3.1",
     "@types/react-dom": "19.1.6",
     "@types/node": "~26.6.6",
     "@vitejs/plugin-react": "5.2.0",
