@@ -68,16 +68,18 @@ export async function healthz(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonHealthResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface VersionOptions extends OperationOptions {}
 export async function version(
   client: OperatorClientContext,
@@ -89,16 +91,18 @@ export async function version(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonVersionResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface SessionOptions extends OperationOptions {}
 export async function session(
   client: OperatorClientContext,
@@ -110,16 +114,18 @@ export async function session(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonSessionStatusResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface LogoutOptions extends OperationOptions {}
 export async function logout(
   client: OperatorClientContext,
@@ -131,7 +137,6 @@ export async function logout(
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
@@ -140,7 +145,6 @@ export async function logout(
   }
   throw createRestError(response);
 }
-;
 export interface ListGameRegistrationsOptions extends OperationOptions {}
 export async function listGameRegistrations(
   client: OperatorClientContext,
@@ -152,16 +156,20 @@ export async function listGameRegistrations(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
-    return jsonGameRegistrationListResponseToApplicationTransform(response.body)!;
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
+    return jsonGameRegistrationListResponseToApplicationTransform(
+      response.body,
+    )!;
   }
   throw createRestError(response);
 }
-;
 export interface CreateGameRegistrationOptions extends OperationOptions {}
 export async function createGameRegistration(
   client: OperatorClientContext,
@@ -170,44 +178,50 @@ export async function createGameRegistration(
 ): Promise<GameRegistration> {
   const path = parse("/api/v1/game-registrations").expand({});
   const httpRequestOptions = {
-    headers: {},body: jsonGameRegistrationRequestToTransportTransform(body),
+    headers: {},
+    body: jsonGameRegistrationRequestToTransportTransform(body),
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonGameRegistrationToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface UploadGameBundleOptions extends OperationOptions {}
 export async function uploadGameBundle(
   client: OperatorClientContext,
   body: {
-      bundle: File;
-    },
+    bundle: File;
+  },
   options?: UploadGameBundleOptions,
 ): Promise<GameBundleAdmission> {
   const path = parse("/api/v1/game-bundles").expand({});
   const httpRequestOptions = {
-    headers: {},body: [createFilePartDescriptor("bundle", body.bundle)],
+    headers: {},
+    body: [createFilePartDescriptor("bundle", body.bundle)],
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 201 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 201 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonGameBundleAdmissionToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListAiSubmissionsOptions extends OperationOptions {}
 export async function listAiSubmissions(
   client: OperatorClientContext,
@@ -219,16 +233,18 @@ export async function listAiSubmissions(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonAiSubmissionListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface CreateAiSubmissionOptions extends OperationOptions {}
 export async function createAiSubmission(
   client: OperatorClientContext,
@@ -237,20 +253,23 @@ export async function createAiSubmission(
 ): Promise<AiSubmission> {
   const path = parse("/api/v1/ai-submissions").expand({});
   const httpRequestOptions = {
-    headers: {},body: jsonAiSubmissionRequestToTransportTransform(body),
+    headers: {},
+    body: jsonAiSubmissionRequestToTransportTransform(body),
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonAiSubmissionToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface CreateOrReviseBotOptions extends OperationOptions {}
 export async function createOrReviseBot(
   client: OperatorClientContext,
@@ -259,22 +278,25 @@ export async function createOrReviseBot(
 ): Promise<BotRevisionResponse> {
   const path = parse("/api/v1/bots").expand({});
   const httpRequestOptions = {
-    headers: {},body: jsonBotRevisionRequestToTransportTransform(body),
+    headers: {},
+    body: jsonBotRevisionRequestToTransportTransform(body),
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 201 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 201 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonBotRevisionResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListBotsOptions extends OperationOptions {
-  includeRetired?: boolean
+  includeRetired?: boolean;
 }
 export async function listBots(
   client: OperatorClientContext,
@@ -283,23 +305,25 @@ export async function listBots(
 ): Promise<AiBotListResponse> {
   const path = parse("/api/v1/bots{?scope_id,include_retired}").expand({
     scope_id: scopeId,
-    ...(options?.includeRetired && {include_retired: options.includeRetired})
+    ...(options?.includeRetired && { include_retired: options.includeRetired }),
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonAiBotListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListEligibleBotsOptions extends OperationOptions {}
 export async function listEligibleBots(
   client: OperatorClientContext,
@@ -307,23 +331,25 @@ export async function listEligibleBots(
   options?: ListEligibleBotsOptions,
 ): Promise<EligibleBotListResponse> {
   const path = parse("/api/v1/eligible-bots{?scope_id}").expand({
-    scope_id: scopeId
+    scope_id: scopeId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonEligibleBotListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface RetireBotOptions extends OperationOptions {}
 export async function retireBot(
   client: OperatorClientContext,
@@ -331,57 +357,64 @@ export async function retireBot(
   options?: RetireBotOptions,
 ): Promise<AiBot> {
   const path = parse("/api/v1/bots/{bot_id}/retire").expand({
-    bot_id: botId
+    bot_id: botId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonAiBotToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface UploadAiBundleOptions extends OperationOptions {}
 export async function uploadAiBundle(
   client: OperatorClientContext,
   body: {
-      bundle: File;
-      gameRegistrationId: string;
-      displayName?: string;
-    },
+    bundle: File;
+    gameRegistrationId: string;
+    displayName?: string;
+  },
   options?: UploadAiBundleOptions,
 ): Promise<AiSubmission> {
   const path = parse("/api/v1/ai-bundles").expand({});
   const httpRequestOptions = {
-    headers: {},body: [createFilePartDescriptor("bundle", body.bundle),
-    {
-      name: "game_registration_id",
-      body: body.gameRegistrationId
-    },
-    {
-      name: "display_name",
-      body: body.displayName
-    }],
+    headers: {},
+    body: [
+      createFilePartDescriptor("bundle", body.bundle),
+      {
+        name: "game_registration_id",
+        body: body.gameRegistrationId,
+      },
+      {
+        name: "display_name",
+        body: body.displayName,
+      },
+    ],
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 201 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 201 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonAiSubmissionToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListMatchRequestsOptions extends OperationOptions {}
 export async function listMatchRequests(
   client: OperatorClientContext,
@@ -393,16 +426,18 @@ export async function listMatchRequests(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonMatchRequestListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface CreateMatchRequestOptions extends OperationOptions {}
 export async function createMatchRequest(
   client: OperatorClientContext,
@@ -411,20 +446,23 @@ export async function createMatchRequest(
 ): Promise<MatchRequest> {
   const path = parse("/api/v1/match-requests").expand({});
   const httpRequestOptions = {
-    headers: {},body: jsonMatchRequestCreateRequestToTransportTransform(body),
+    headers: {},
+    body: jsonMatchRequestCreateRequestToTransportTransform(body),
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonMatchRequestToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface CreateSignupInviteOptions extends OperationOptions {}
 export async function createSignupInvite(
   client: OperatorClientContext,
@@ -433,20 +471,23 @@ export async function createSignupInvite(
 ): Promise<SignupInviteResponse> {
   const path = parse("/api/v1/signup-invites").expand({});
   const httpRequestOptions = {
-    headers: {},body: jsonSignupInviteRequestToTransportTransform(body),
+    headers: {},
+    body: jsonSignupInviteRequestToTransportTransform(body),
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
-
 
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonSignupInviteResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface GetRankingOptions extends OperationOptions {}
 export async function getRanking(
   client: OperatorClientContext,
@@ -455,26 +496,30 @@ export async function getRanking(
   rulesetVersion: string,
   options?: GetRankingOptions,
 ): Promise<StoredRankingSnapshot> {
-  const path = parse("/api/v1/rankings{?game_id,game_version,ruleset_version}").expand({
+  const path = parse(
+    "/api/v1/rankings{?game_id,game_version,ruleset_version}",
+  ).expand({
     game_id: gameId,
     game_version: gameVersion,
-    ruleset_version: rulesetVersion
+    ruleset_version: rulesetVersion,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonStoredRankingSnapshotToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface CancelRunOptions extends OperationOptions {}
 export async function cancelRun(
   client: OperatorClientContext,
@@ -482,23 +527,25 @@ export async function cancelRun(
   options?: CancelRunOptions,
 ): Promise<ResultListItem> {
   const path = parse("/api/v1/runs/{run_id}/cancel").expand({
-    run_id: runId
+    run_id: runId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonResultListItemToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface RetryRunOptions extends OperationOptions {}
 export async function retryRun(
   client: OperatorClientContext,
@@ -506,23 +553,25 @@ export async function retryRun(
   options?: RetryRunOptions,
 ): Promise<ResultListItem> {
   const path = parse("/api/v1/runs/{run_id}/retry").expand({
-    run_id: runId
+    run_id: runId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonResultListItemToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface RerunRunOptions extends OperationOptions {}
 export async function rerunRun(
   client: OperatorClientContext,
@@ -530,23 +579,25 @@ export async function rerunRun(
   options?: RerunRunOptions,
 ): Promise<ResultListItem> {
   const path = parse("/api/v1/runs/{run_id}/rerun").expand({
-    run_id: runId
+    run_id: runId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonResultListItemToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface PromoteRunOptions extends OperationOptions {}
 export async function promoteRun(
   client: OperatorClientContext,
@@ -554,23 +605,25 @@ export async function promoteRun(
   options?: PromoteRunOptions,
 ): Promise<ResultListItem> {
   const path = parse("/api/v1/runs/{run_id}/promote").expand({
-    run_id: runId
+    run_id: runId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).post(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonResultListItemToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListActiveMatchesOptions extends OperationOptions {}
 export async function listActiveMatches(
   client: OperatorClientContext,
@@ -582,16 +635,18 @@ export async function listActiveMatches(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonRunListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface ListCompletedMatchesOptions extends OperationOptions {}
 export async function listCompletedMatches(
   client: OperatorClientContext,
@@ -603,16 +658,18 @@ export async function listCompletedMatches(
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonRunListResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;
 export interface GetRunOptions extends OperationOptions {}
 export async function getRun(
   client: OperatorClientContext,
@@ -620,20 +677,22 @@ export async function getRun(
   options?: GetRunOptions,
 ): Promise<MatchDetailResponse> {
   const path = parse("/api/v1/runs/{run_id}").expand({
-    run_id: runId
+    run_id: runId,
   });
   const httpRequestOptions = {
     headers: {},
   };
   const response = await client.pathUnchecked(path).get(httpRequestOptions);
 
-
   if (typeof options?.operationOptions?.onResponse === "function") {
     options?.operationOptions?.onResponse(response);
   }
-  if (+response.status === 200 && response.headers["content-type"]?.includes("application/json")) {
+  if (
+    +response.status === 200 &&
+    response.headers["content-type"]?.split(";")[0].trim().toLowerCase() ===
+      "application/json"
+  ) {
     return jsonMatchDetailResponseToApplicationTransform(response.body)!;
   }
   throw createRestError(response);
 }
-;

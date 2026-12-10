@@ -5,7 +5,7 @@ import "../shared.tsp";
 
 using Http;
 using Rest;
-using AiArena.Shared;
+using Shared;
 
 namespace AiArena.Operator;
 
