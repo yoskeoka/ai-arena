@@ -5,9 +5,7 @@ import {
 } from "@typespec/ts-http-runtime";
 
 export interface AiArenaClientContext extends Client {}
-export interface AiArenaClientOptions extends ClientOptions {
-  endpoint?: string;
-}
+export interface AiArenaClientOptions extends ClientOptions {}
 export function createAiArenaClientContext(
   endpoint: string,
   options?: AiArenaClientOptions,

@@ -1,2 +1,0 @@
-minimumReleaseAgeExclude:
-  - '@typespec/http-client-js@0.15.0'

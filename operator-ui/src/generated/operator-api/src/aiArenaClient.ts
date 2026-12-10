@@ -71,7 +71,6 @@ import {
   listMatches,
   type ListMatchesOptions,
 } from "./api/publicClient/publicClientOperations.js";
-import type { SharedClientOptions } from "./api/sharedClient/sharedClientContext.js";
 import type {
   AiSubmissionRequest,
   BotRevisionRequest,
@@ -82,11 +81,9 @@ import type {
 } from "./models/models.js";
 
 export class AiArenaClient {
-  sharedClient: SharedClient;
   operatorClient: OperatorClient;
   publicClient: PublicClient;
   constructor(endpoint: string, options?: AiArenaClientOptions) {
-    this.sharedClient = new SharedClient(endpoint, options);
     this.operatorClient = new OperatorClient(endpoint, options);
     this.publicClient = new PublicClient(endpoint, options);
   }
@@ -227,7 +224,4 @@ export class OperatorClient {
   async getRun(runId: string, options?: GetRunOptions) {
     return getRun(this.#context, runId, options);
   }
-}
-export class SharedClient {
-  constructor(_endpoint: string, _options?: SharedClientOptions) {}
 }

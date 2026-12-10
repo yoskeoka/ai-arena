@@ -1,4 +1,4 @@
-namespace AiArena.Shared;
+namespace Shared;
 
 alias AuthMode = "disabled" | "enabled";
 alias LifecycleState = "queued" | "leased" | "running" | "persisting" | "completed" | "failed" | "canceled";

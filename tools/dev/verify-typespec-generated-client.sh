@@ -10,7 +10,6 @@ generated_paths=(
 )
 
 pnpm --dir typespec install --frozen-lockfile
-pnpm --dir typespec run test:normalize-empty-client-context
 pnpm --dir typespec run build
 
 if ! git diff --exit-code -- "${generated_paths[@]}"; then
