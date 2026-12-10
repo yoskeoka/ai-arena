@@ -6,8 +6,7 @@ TypeSpec HTTP contract の source of truth は `typespec/` である。OpenAPI �
 ## 生成
 
 `pnpm --dir typespec run build` は `main.tsp` をコンパイルし、emitter が出力した OpenAPI と
-クライアントを Prettier で整形する。`@typespec/http-client-js` 0.16.4 以降では、operation を持たない
-クライアントに未使用の private context を生成しない。
+クライアントを Prettier で整形する。
 
 共通モデル用の `Shared` 名前空間はサービスの外に置く。これにより、OpenAPI の `Shared.*` スキーマ名を
 保ちながら、操作を持たない子クライアントの生成を避ける。
