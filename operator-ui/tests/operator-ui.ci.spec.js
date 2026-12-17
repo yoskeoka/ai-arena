@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { stagingVerificationOrigins, startStagingBrowserProxy, verifyStagingBackend } from "../../tools/dev/staging-verification.cjs";
 
 if (process.env.OPERATOR_UI_TEST_SCENARIO === "remote" && !process.env.OPERATOR_UI_BACKEND_BASE_URL) {
   throw new Error("OPERATOR_UI_BACKEND_BASE_URL is required when OPERATOR_UI_TEST_SCENARIO=remote");
@@ -47,31 +48,40 @@ const bundleFamilies = [
 
 test.setTimeout(240_000);
 
-test("remote read-only smoke verifies version, anonymous session, and operator login redirect", async ({ page, request }) => {
+test("remote read-only smoke verifies version, anonymous session, and operator login redirect", async ({ browser, baseURL }, testInfo) => {
   test.skip(process.env.OPERATOR_UI_TEST_SCENARIO !== "remote", "remote-only scenario");
-  if (!expectedVersionSHA) {
-    throw new Error("OPERATOR_UI_EXPECT_VERSION_SHA is required when OPERATOR_UI_TEST_SCENARIO=remote");
+  const { frontend, backend } = stagingVerificationOrigins(baseURL, backendBaseURL);
+  const { health, session } = await verifyStagingBackend(backend, expectedVersionSHA);
+  expect(health).toEqual({ api: "OK", worker: "OK" });
+  expect(session).toEqual({ auth_mode: "enabled", authenticated: false });
+
+  const proxy = await startStagingBrowserProxy();
+  try {
+    const context = await browser.newContext({
+      baseURL: frontend,
+      proxy: { server: proxy.server, bypass: "<-loopback>" },
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    try {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+      await page.goto("/operator");
+      await expect(page).toHaveURL((url) => url.origin === frontend && url.pathname === "/login" && url.searchParams.has("return_to"));
+      await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+      await expect(page.getByText("Session check failed")).toHaveCount(0);
+      await expect(page.getByText("Auth Error")).toHaveCount(0);
+    } catch (error) {
+      await testInfo.attach("remote-smoke-screenshot", { body: await page.screenshot(), contentType: "image/png" });
+      throw error;
+    } finally {
+      await context.tracing.stop({ path: testInfo.outputPath("trace.zip") });
+      await context.close();
+    }
+  } finally {
+    await proxy.close();
   }
-
-  const version = await request.get(`${backendBaseURL}/version`);
-  expect(version.status()).toBe(200);
-  expect(await version.json()).toEqual({ version_sha: expectedVersionSHA });
-
-  const health = await request.get(`${backendBaseURL}/healthz`);
-  expect(health.status()).toBe(200);
-  expect(await health.json()).toEqual({ api: "OK", worker: "OK" });
-
-  const session = await request.get(`${backendBaseURL}/auth/session`);
-  expect(session.status()).toBe(200);
-  expect(await session.json()).toEqual({ auth_mode: "enabled", authenticated: false });
-
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
-  await page.goto("/operator");
-  await expect(page).toHaveURL(/\/login\?return_to=/);
-  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
-  await expect(page.getByText("Session check failed")).toHaveCount(0);
-  await expect(page.getByText("Auth Error")).toHaveCount(0);
 });
 
 test("auth-enabled signup lane bootstraps a signup-only GitHub user via invite", async ({ page }) => {

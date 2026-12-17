@@ -10,12 +10,10 @@ on:
       frontend_url:
         description: Staging frontend URL
         required: false
-        default: https://staging.ai-arena.pages.dev
         type: string
       backend_url:
         description: Staging backend URL
         required: false
-        default: https://ai-arena-staging-p4ml.onrender.com
         type: string
   workflow_run:
     workflows:
@@ -28,6 +26,7 @@ env:
 
 jobs:
   prepare:
+    if: github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -82,16 +81,18 @@ jobs:
           script: |
             const { join } = require("node:path");
             const { readDeployResult, resolveDispatchedSha } = require("./tools/dev/staging-deploy-result.cjs");
+            const { stagingVerificationOrigins } = require("./tools/dev/staging-verification.cjs");
             if (context.eventName === "workflow_dispatch") {
               const inputs = context.payload.inputs ?? {};
               const targetSha = await resolveDispatchedSha(inputs.commit_sha ?? "", async (ref) => {
                 const { data } = await github.rest.repos.getCommit({ ...context.repo, ref });
                 return data.sha;
               });
+              const { frontend, backend } = stagingVerificationOrigins(inputs.frontend_url, inputs.backend_url);
               core.setOutput("should_verify", "true");
               core.setOutput("target_sha", targetSha);
-              core.setOutput("frontend_url", inputs.frontend_url ?? "");
-              core.setOutput("backend_url", inputs.backend_url ?? "");
+              core.setOutput("frontend_url", frontend);
+              core.setOutput("backend_url", backend);
               core.info(`resolved workflow_dispatch commit_sha to ${targetSha}`);
               return;
             }
@@ -112,8 +113,9 @@ jobs:
               return;
             }
             core.setOutput("target_sha", targetSha);
-            core.setOutput("frontend_url", "https://staging.ai-arena.pages.dev");
-            core.setOutput("backend_url", "https://ai-arena-staging-p4ml.onrender.com");
+            const { frontend, backend } = stagingVerificationOrigins();
+            core.setOutput("frontend_url", frontend);
+            core.setOutput("backend_url", backend);
 
       - name: Report unavailable staging deploy result
         if: failure() && steps.upstream.outputs.artifact_name != ''
@@ -129,16 +131,16 @@ jobs:
     permissions:
       contents: read
     container:
-      image: mcr.microsoft.com/playwright:v1.54.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --ipc=host
     concurrency:
       group: online-release-staging-verify-${{ needs.prepare.outputs.target_sha }}
       cancel-in-progress: false
     steps:
-      - name: Checkout target commit
+      - name: Checkout verification workflow code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.prepare.outputs.target_sha }}
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
 
       - name: Setup pnpm
@@ -150,8 +152,7 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: pnpm
-          cache-dependency-path: operator-ui/pnpm-lock.yaml
+          package-manager-cache: false
 
       - name: Install operator UI dependencies
         run: pnpm install --frozen-lockfile
@@ -162,6 +163,7 @@ jobs:
         working-directory: operator-ui
         env:
           CI: "true"
+          OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP: "1"
           OPERATOR_UI_BASE_URL: ${{ needs.prepare.outputs.frontend_url }}
           OPERATOR_UI_BACKEND_BASE_URL: ${{ needs.prepare.outputs.backend_url }}
           OPERATOR_UI_EXPECT_VERSION_SHA: ${{ needs.prepare.outputs.target_sha }}
