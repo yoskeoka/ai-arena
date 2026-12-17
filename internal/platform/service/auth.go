@@ -565,6 +565,7 @@ func (a *AuthService) clearCookie(w http.ResponseWriter, r *http.Request, name s
 }
 
 func (a *AuthService) writeAuthCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge int) {
+	// #nosec G124 -- Secure is required except on an explicitly enabled loopback HTTP listener.
 	cookie := &http.Cookie{
 		Name:     name,
 		Value:    value,
