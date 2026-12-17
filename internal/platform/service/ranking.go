@@ -338,6 +338,7 @@ const (
 
 func (s *LocalRankingSnapshotStore) openRoot(create bool) (*os.Root, error) {
 	if create {
+		// #nosec G703 -- The base directory is selected at startup. Snapshot scope paths are confined to the ranking root.
 		if err := os.MkdirAll(s.baseDir, 0o750); err != nil {
 			return nil, err
 		}
