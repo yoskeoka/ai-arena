@@ -473,3 +473,76 @@ func (s *memoryAuthStore) CreateSignupInvite(_ context.Context, role string, exp
 func authIdentityKey(identity AuthIdentity) string {
 	return identity.Provider + ":" + identity.Subject
 }
+
+func TestAuthCookiePolicy(t *testing.T) {
+	cfg := AuthConfig{
+		GitHubClientID: "client-id", GitHubClientSecret: "client-secret",
+		AllowedReturnOrigins: []string{"http://localhost:4173"},
+	}
+	for _, tc := range []struct {
+		name, localOrigin, requestURL, forwarded string
+		secure                                   bool
+	}{
+		{"proxy without forwarded scheme", "", "http://arena.example.test", "", true},
+		{"proxy with untrusted scheme", "", "http://arena.example.test", "http", true},
+		{"localhost requires opt in", "", "http://localhost:10000", "", true},
+		{"loopback HTTP", "http://localhost:10000", "http://127.0.0.1:10000", "", false},
+		{"loopback setting on remote request", "http://localhost:10000", "http://arena.example.test:10000", "http", true},
+		{"loopback setting on wrong port", "http://localhost:10000", "http://localhost:10001", "", true},
+		{"loopback TLS stays secure", "http://localhost:10000", "https://localhost:10000", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := cfg
+			cfg.LoopbackHTTPOrigin = tc.localOrigin
+			auth, err := NewAuthService(cfg, &memoryAuthStore{}, fakeGitHubAuthProvider{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, tc.requestURL, nil)
+			req.Header.Set("X-Forwarded-Proto", tc.forwarded)
+			resp := httptest.NewRecorder()
+			auth.setSessionCookie(resp, req, "session", time.Hour)
+			if err := auth.setSignedCookie(resp, req, pendingAuthCookieName, pendingAuth{}, time.Minute); err != nil {
+				t.Fatal(err)
+			}
+			auth.clearCookie(resp, req, sessionCookieName)
+			auth.clearCookie(resp, req, pendingAuthCookieName)
+			cookies := resp.Result().Cookies()
+			wantNames := []string{sessionCookieName, pendingAuthCookieName, sessionCookieName, pendingAuthCookieName}
+			if len(cookies) != len(wantNames) {
+				t.Fatalf("cookies = %v", cookies)
+			}
+			for index, cookie := range cookies {
+				wantSameSite := http.SameSiteLaxMode
+				if wantNames[index] == sessionCookieName && tc.secure {
+					wantSameSite = http.SameSiteNoneMode
+				}
+				if cookie.Name != wantNames[index] || cookie.Path != "/" || !cookie.HttpOnly ||
+					cookie.Secure != tc.secure || cookie.SameSite != wantSameSite || (cookie.MaxAge < 0) != (index >= 2) {
+					t.Errorf("cookie %d = %v", index, cookie)
+				}
+			}
+		})
+	}
+	cfg.LoopbackHTTPOrigin = "http://not-loopback.example.test:10000"
+	if _, err := NewAuthService(cfg, &memoryAuthStore{}, fakeGitHubAuthProvider{}); err == nil {
+		t.Fatal("accepted a non-loopback backend origin")
+	}
+	cfg.LoopbackHTTPOrigin = "http://localhost:10000"
+	auth, err := NewAuthService(cfg, &memoryAuthStore{}, fakeGitHubAuthProvider{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, address := range []string{":10000", "0.0.0.0:10000", "127.0.0.1:10001"} {
+		if err := auth.ValidateListenAddress(address); err == nil {
+			t.Errorf("accepted listener %s", address)
+		}
+	}
+	if err := auth.ValidateListenAddress("127.0.0.1:10000"); err != nil {
+		t.Fatal(err)
+	}
+	cfg.AllowedReturnOrigins = append(cfg.AllowedReturnOrigins, "https://arena.example.test")
+	if _, err := NewAuthService(cfg, &memoryAuthStore{}, fakeGitHubAuthProvider{}); err == nil {
+		t.Fatal("accepted a non-loopback return origin")
+	}
+}

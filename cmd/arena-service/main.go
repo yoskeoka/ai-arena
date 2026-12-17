@@ -453,6 +453,7 @@ func newAuthService(postgresDSN string) (*service.AuthService, func(), error) {
 		GitHubClientSecret:   clientSecret,
 		AllowedReturnOrigins: splitCSV(os.Getenv("ARENA_AUTH_ALLOWED_RETURN_ORIGINS")),
 		CookieSigningSecret:  strings.TrimSpace(os.Getenv("ARENA_AUTH_COOKIE_SIGNING_SECRET")),
+		LoopbackHTTPOrigin:   strings.TrimSpace(os.Getenv("ARENA_AUTH_LOOPBACK_HTTP_ORIGIN")),
 	}
 	if os.Getenv("ARENA_AUTH_LOCAL_OIDC_ENABLED") == "1" {
 		issuer := strings.TrimSpace(os.Getenv("ARENA_AUTH_LOCAL_OIDC_ISSUER"))
@@ -585,6 +586,9 @@ func (a *cliApp) rankingVerify(ctx context.Context, scope service.RankingScope, 
 }
 
 func (a *cliApp) serve(ctx context.Context, listenAddr string, workerID string, pollInterval time.Duration, stderr io.Writer) error {
+	if err := a.auth.ValidateListenAddress(listenAddr); err != nil {
+		return err
+	}
 	worker, err := a.newWorker()
 	if err != nil {
 		return err

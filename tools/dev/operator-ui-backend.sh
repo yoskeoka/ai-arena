@@ -55,6 +55,8 @@ if [ "${OPERATOR_UI_TEST_AUTH:-0}" = "1" ]; then
   export ARENA_AUTH_ALLOWED_RETURN_ORIGINS="${ARENA_AUTH_ALLOWED_RETURN_ORIGINS:-http://${frontend_host}:${frontend_port},http://127.0.0.1:${frontend_port},http://localhost:${frontend_port},http://127.0.0.1:5173,http://localhost:5173}"
 fi
 
+export ARENA_SERVICE_LISTEN_HOST=127.0.0.1
+
 echo "operator-ui backend mode: $mode"
 echo "artifact dir: $artifact_dir"
 
@@ -156,6 +158,10 @@ case "$mode" in
     exit 1
     ;;
 esac
+
+if [ "${OPERATOR_UI_TEST_AUTH:-0}" = "1" ]; then
+  export ARENA_AUTH_LOOPBACK_HTTP_ORIGIN="http://localhost:$port"
+fi
 
 make render-build
 if [ -z "${OPERATOR_UI_TEST_SCENARIO:-}" ] && command -v direnv >/dev/null 2>&1; then
