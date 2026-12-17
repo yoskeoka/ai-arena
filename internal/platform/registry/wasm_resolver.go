@@ -25,7 +25,7 @@ type ArtifactUnavailableError struct {
 }
 
 func (e *ArtifactUnavailableError) Error() string {
-	return "registry: game artifact temporarily unavailable: " + e.cause.Error()
+	return "registry: game artifact temporarily unavailable"
 }
 func (e *ArtifactUnavailableError) Unwrap() error { return e.cause }
 

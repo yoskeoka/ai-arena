@@ -755,6 +755,10 @@ func TestOperatorErrorRedactsCachedArtifactFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = descriptor.BuildSession(registry.BuildSpec{Context: ctx, GameVersion: record.GameVersion, Ruleset: "regular"})
+	const safeError = "registry: game artifact temporarily unavailable"
+	if err == nil || err.Error() != safeError || !errors.Is(err, materializer.err) {
+		t.Fatalf("materialization should expose a safe error string and retain the cause: %v", err)
+	}
 	status := statusCodeForServiceError(err)
 	response := httptest.NewRecorder()
 	writeError(response, status, err)
