@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -163,4 +164,75 @@ func newAdmissionTestRegistry(t *testing.T, records ...registry.DescriptorRecord
 		t.Fatalf("New: %v", err)
 	}
 	return reg
+}
+
+type admissionDescriptorSource struct {
+	*registry.InMemoryStore
+	artifactReads int
+}
+
+func (s *admissionDescriptorSource) LookupArtifact(ctx context.Context, artifactID string) (registry.DescriptorRecord, error) {
+	s.artifactReads++
+	return s.InMemoryStore.LookupArtifact(ctx, artifactID)
+}
+
+func (s *admissionDescriptorSource) Register(_ context.Context, record registry.DescriptorRecord) error {
+	return s.InMemoryStore.Register(record)
+}
+
+type failingGameMaterializer struct {
+	calls int
+	err   error
+}
+
+func (m *failingGameMaterializer) Materialize(context.Context, string, string) (string, error) {
+	m.calls++
+	return "", m.err
+}
+
+func TestAdmissionCacheInvalidatesAfterSessionMaterializationFailure(t *testing.T) {
+	ctx := context.Background()
+	const artifactID = "sha256:admitted-game"
+	record := registry.DescriptorRecord{
+		RegistryKey: registry.RegistryKey{GameID: "admitted-game", GameVersionMajor: 2},
+		GameID:      "admitted-game", GameVersion: "2.1.0", ArtifactID: artifactID,
+		BuildMode: registry.BuildModeWASMWASI, BuilderID: "artifact/" + artifactID,
+		BuildConstraints: registry.BuildConstraints{SupportedRulesets: []string{"regular"}},
+	}
+	store, err := registry.NewInMemoryStore(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := &admissionDescriptorSource{InMemoryStore: store}
+	materializer := &failingGameMaterializer{err: errors.New("storage failure")}
+	reg, err := registry.NewWASIOverlay(materializer, registry.NewCachedDescriptorStore(source, 1, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	validator, err := NewDefaultAdmissionValidator(reg, &recordingDryRunChecker{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	submission := admissionTestSubmission(artifactID)
+	if err := validator.Validate(ctx, submission); err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := reg.LookupArtifact(ctx, artifactID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = descriptor.BuildSession(registry.BuildSpec{Context: ctx, GameVersion: record.GameVersion, Ruleset: "regular"})
+	var unavailable *registry.ArtifactUnavailableError
+	if !errors.As(err, &unavailable) || !errors.Is(err, materializer.err) {
+		t.Fatalf("BuildSession returned %v, want typed unavailability with storage cause", err)
+	}
+	if materializer.calls != 1 || source.artifactReads != 1 {
+		t.Fatalf("failed build should not retry: materializations = %d, durable reads = %d", materializer.calls, source.artifactReads)
+	}
+	if err := validator.Validate(ctx, submission); err != nil {
+		t.Fatal(err)
+	}
+	if source.artifactReads != 2 {
+		t.Fatalf("durable reads after failure = %d, want 2", source.artifactReads)
+	}
 }

@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"sync"
@@ -17,6 +18,16 @@ import (
 type BundleMaterializer interface {
 	Materialize(context.Context, string, string) (string, error)
 }
+
+// ArtifactUnavailableError reports a failed artifact read from a cached descriptor.
+type ArtifactUnavailableError struct {
+	cause error
+}
+
+func (e *ArtifactUnavailableError) Error() string {
+	return "registry: game artifact temporarily unavailable"
+}
+func (e *ArtifactUnavailableError) Unwrap() error { return e.cause }
 
 // WASIResolver resolves admitted artifact-backed game releases.
 type WASIResolver struct{ materializer BundleMaterializer }
@@ -55,6 +66,11 @@ func (r *WASIResolver) Resolve(_ context.Context, record DescriptorRecord) (Game
 		module, err := r.materializer.Materialize(sessionCtx, record.ArtifactID, dir)
 		if err != nil {
 			_ = os.RemoveAll(dir)
+			if record.invalidateCachedArtifact != nil {
+				record.invalidateCachedArtifact()
+				slog.WarnContext(sessionCtx, "cached game artifact materialization failed", "artifact_id", record.ArtifactID)
+				return nil, &ArtifactUnavailableError{cause: err}
+			}
 			return nil, err
 		}
 		session, err := gamemaster.StartWASMWASI(gamemaster.WASIConfig{Context: sessionCtx, ExpectedMetadata: catalog.GameMetadata{GameID: record.GameID, GameVersion: record.GameVersion, RulesetVersion: spec.Ruleset}, ModulePath: module, Dir: dir, Args: append([]string(nil), record.RuntimeArgs...), Players: append([]game.Player(nil), spec.Players...), RNGSeed: spec.RNGSeed, ResumeSnapshot: snapshot, MemoryLimitPages: record.MemoryLimitPages, StderrLimitBytes: 4096})

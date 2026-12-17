@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -243,7 +244,24 @@ type artifactRuntime struct {
 	bundles        service.BundleStore
 }
 
+const descriptorCacheSizeEnv = "ARENA_SERVICE_GAME_REGISTRY_CACHE_SIZE"
+
+func descriptorCacheSize() (int, error) {
+	raw, ok := os.LookupEnv(descriptorCacheSizeEnv)
+	if !ok {
+		return 100, nil
+	}
+	if size, err := strconv.Atoi(raw); err == nil && raw[0] >= '0' && raw[0] <= '9' {
+		return size, nil
+	}
+	return 0, fmt.Errorf("%s must be a non-negative decimal integer within the int range", descriptorCacheSizeEnv)
+}
+
 func newCLIApp(baseDir string, matchTimeout time.Duration, postgresDSN string, artifactRuntime artifactRuntimeConfig) (*cliApp, error) {
+	cacheSize, err := descriptorCacheSize()
+	if err != nil {
+		return nil, err
+	}
 	runtime, err := newArtifactRuntime(context.Background(), baseDir, artifactRuntime)
 	if err != nil {
 		return nil, err
@@ -263,14 +281,11 @@ func newCLIApp(baseDir string, matchTimeout time.Duration, postgresDSN string, a
 	}()
 	var admissionRegistry *registry.Registry
 	if descriptorStore != nil {
-		admissionRegistry, err = registry.NewWASIOverlay(runtime.bundles, descriptorStore)
+		admissionRegistry, err = registry.NewWASIOverlay(runtime.bundles, registry.NewCachedDescriptorStore(descriptorStore, cacheSize, nil))
 	} else {
 		admissionRegistry, err = registry.NewWASIOverlay(runtime.bundles)
 	}
 	if err != nil {
-		if descriptorStore != nil {
-			descriptorStore.Close()
-		}
 		return nil, err
 	}
 	dryRun, err := service.NewLocalDryRunChecker(baseDir)

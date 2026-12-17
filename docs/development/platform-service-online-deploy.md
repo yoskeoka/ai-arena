@@ -782,6 +782,17 @@ current path では custom domain を導入しない。
   Render 設定更新後は `make render-build` / `make render-start` へ寄せる
   remote polling API を出す前に service command を上記 desired shape へ更新する必要がある
 
+### Game registry cache
+
+`ARENA_SERVICE_GAME_REGISTRY_CACHE_SIZE` は Postgres の admitted game descriptor を保持する
+プロセス内 cache の上限件数を指定する。未設定時は 100、`0` は無効化を表す。値は非負の
+10 進整数とし、空文字、負数、形式違反、整数の範囲外の値は startup error になる。
+各 descriptor の保持期限は 60 分で固定する。
+
+cache hit で得た descriptor を使用した game bundle の準備に失敗すると、service は対象 descriptor を無効化し、
+artifact digest を含む warning を記録する。operator には再試行を促す HTTP 500 を返す。
+同じ request 内では Postgres や artifact backend に再試行しない。
+
 ## Staging version-then-readiness contract
 
 staging deploy の完了判定は、Render deploy hook の成功だけでは閉じない。対象 commit の backend が

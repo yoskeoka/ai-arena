@@ -727,3 +727,48 @@ func TestStatusCodeForServiceError(t *testing.T) {
 		})
 	}
 }
+
+func TestOperatorErrorRedactsCachedArtifactFailure(t *testing.T) {
+	ctx := context.Background()
+	const artifactID = "sha256:private-artifact"
+	record := registry.DescriptorRecord{
+		RegistryKey: registry.RegistryKey{GameID: "game", GameVersionMajor: 1},
+		GameID:      "game", GameVersion: "1.0.0", ArtifactID: artifactID,
+		BuildMode: registry.BuildModeWASMWASI, BuilderID: "artifact/" + artifactID,
+		BuildConstraints: registry.BuildConstraints{SupportedRulesets: []string{"regular"}},
+	}
+	store, err := registry.NewInMemoryStore(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	materializer := &failingGameMaterializer{err: fmt.Errorf("%w: secret-key s3://private-bucket archive-bytes %s", ErrBadRequest, artifactID)}
+	source := &admissionDescriptorSource{InMemoryStore: store}
+	reg, err := registry.NewWASIOverlay(materializer, registry.NewCachedDescriptorStore(source, 1, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reg.LookupArtifact(ctx, artifactID); err != nil {
+		t.Fatal(err)
+	}
+	descriptor, err := reg.LookupArtifact(ctx, artifactID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = descriptor.BuildSession(registry.BuildSpec{Context: ctx, GameVersion: record.GameVersion, Ruleset: "regular"})
+	const safeError = "registry: game artifact temporarily unavailable"
+	if err == nil || err.Error() != safeError || !errors.Is(err, materializer.err) {
+		t.Fatalf("materialization should expose a safe error string and retain the cause: %v", err)
+	}
+	status := statusCodeForServiceError(err)
+	response := httptest.NewRecorder()
+	writeError(response, status, err)
+	const want = `{"error":"Game artifact temporarily unavailable. Please try again."}`
+	var payload map[string]string
+	if json.Unmarshal(response.Body.Bytes(), &payload) != nil {
+		t.Fatalf("HTTP error is not JSON: %s", response.Body.String())
+	}
+	body, err := json.Marshal(payload)
+	if err != nil || string(body) != want || status != http.StatusInternalServerError || response.Code != status {
+		t.Fatalf("status = %d, response status = %d, response body = %q, want 500 / %s", status, response.Code, body, want)
+	}
+}
