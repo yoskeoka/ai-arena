@@ -236,7 +236,10 @@ staging release の完了後、自動検証はその実行回の配備結果に�
 | 成功した release の配備結果を確認できない | 準備段階で配備結果の取得または検証エラーを表示し、smoke を実行しない |
 
 手動配備でも、配備を指定した SHA を自動検証の対象とする。手動検証では、指定された完全 SHA または
-一意な短縮 SHA を完全 SHA に解決し、指定された URL で同じ version と readiness の検査を行う。
+一意な短縮 SHA を完全 SHA に解決する。手動検証の起動 ref と smoke の実行コードは
+既定ブランチに限定し、実行コードは workflow のリビジョンに固定する。配備 SHA は version の期待値に使う。
+HTTP リクエストとブラウザーの遷移は staging inventory の HTTPS origin に限定し、
+範囲外へ向かうリダイレクトは接続前に拒否する。
 production への昇格には対象の完全 SHA と remote smoke の成功が記録された証跡が必要である。
 見送りによる workflow の成功は、昇格条件を満たさない。
 

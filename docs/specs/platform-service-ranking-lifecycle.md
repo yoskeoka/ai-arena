@@ -167,6 +167,10 @@ stable artifact として保存してよい。
 provider ごとの差は read/write adapter に閉じ込め、
 operator が共有する contract は snapshot payload と stable locator に留める。
 
+ローカルの snapshot は、設定されたランキング保存領域内で読み書きする。
+scope の各要素に `.` と `..` を許可せず、シンボリックリンク経由でも保存領域の外へアクセスできない。
+有効な snapshot の locator と、未作成時の not-found は既存の契約に従う。
+
 ## Update Rule
 
 incremental update は、1 件の official ranking input を current snapshot に適用して次 snapshot を得る責務である。

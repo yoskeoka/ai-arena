@@ -70,6 +70,13 @@ request の挙動は変えない。
 - retire は new match selection から除外するが、bot/revision と過去 run/ranking reference を
   削除してはならない。
 
+サービスがローカル成果物を受け付ける場合、起動設定で許可した成果物ディレクトリ内に参照を解決する。
+相対パス、絶対パス、ローカルの `file:` 参照は、許可範囲内の成果物を指すときに受け付ける。
+sidecar と manifest が指す runtime ファイルにも同じ境界を適用し、ファイル確認と起動時の読み込みで
+シンボリックリンクを経由した境界外アクセスを拒否する。展開済み bundle は専用ディレクトリ内で読み込む。
+この境界はサービスのローカル経路に適用する。オンライン提出は digest 経由の admission を使用し、
+CLI で利用者が明示的に選ぶローカルファイルは引き続き使用できる。
+
 ## Authorization and Durability
 
 - game artifact upload/release activation は operator-only とする。

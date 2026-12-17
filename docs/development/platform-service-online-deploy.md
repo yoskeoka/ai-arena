@@ -597,11 +597,17 @@ verification 成功後、workflow summary には次を明記する。
 自動検証は `online-release-staging` の完了時に起動し、上流 run と試行番号を summary に記録する。
 
 - 配備が完了した場合、その実行回の `staging-deploy-result-<run_attempt>` に記録された完全 SHA を
-  checkout と remote smoke に使う。URL は repo inventory の staging frontend/backend を使う。
+  `/version` の期待値に使う。実行コード、設定、依存 lockfile は既定ブランチ上の workflow リビジョンに固定する。
+  URL は repo inventory の staging frontend/backend を使う。
 - リリース対象外の変更だけで配備を見送った場合、summary に理由が表示され、`verify-staging` は `skipped` になる。
 - 上流 run が失敗またはキャンセルされた場合、summary に上流の結果が表示され、`verify-staging` は起動しない。
 - 上流 run が成功しても、その実行回の配備結果が取得できない場合や内容が不正な場合は `prepare` が失敗する。
   過去の試行の配備結果は使わない。
+
+手動検証は既定ブランチを ref に指定して起動し、配備済み SHA を入力する。
+frontend と backend の指定は repo inventory の HTTPS origin に限る。許可範囲外へのリダイレクトは接続前に拒否する。
+検証は read-only 権限で行い、checkout の認証情報を永続化せず、共有の依存キャッシュも無効にする。
+手動検証後は summary と artifact を確認する。自動起動の確認には次回の通常 staging 配備を使う。
 
 ### Production Release Contract
 
