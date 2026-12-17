@@ -481,15 +481,15 @@ func TestAuthCookiePolicy(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, localOrigin, requestURL, forwarded string
-		secure                                   bool
+		localSameSite                            bool
 	}{
-		{"proxy without forwarded scheme", "", "http://arena.example.test", "", true},
-		{"proxy with untrusted scheme", "", "http://arena.example.test", "http", true},
-		{"localhost requires opt in", "", "http://localhost:10000", "", true},
-		{"loopback HTTP", "http://localhost:10000", "http://127.0.0.1:10000", "", false},
-		{"loopback setting on remote request", "http://localhost:10000", "http://arena.example.test:10000", "http", true},
-		{"loopback setting on wrong port", "http://localhost:10000", "http://localhost:10001", "", true},
-		{"loopback TLS stays secure", "http://localhost:10000", "https://localhost:10000", "", true},
+		{"proxy without forwarded scheme", "", "http://arena.example.test", "", false},
+		{"proxy with untrusted scheme", "", "http://arena.example.test", "http", false},
+		{"localhost requires opt in", "", "http://localhost:10000", "", false},
+		{"loopback HTTP", "http://localhost:10000", "http://127.0.0.1:10000", "", true},
+		{"loopback setting on remote request", "http://localhost:10000", "http://arena.example.test:10000", "http", false},
+		{"loopback setting on wrong port", "http://localhost:10000", "http://localhost:10001", "", false},
+		{"loopback TLS stays secure", "http://localhost:10000", "https://localhost:10000", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := cfg
@@ -498,7 +498,7 @@ func TestAuthCookiePolicy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := httptest.NewRequest(http.MethodGet, tc.requestURL, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tc.requestURL, nil)
 			req.Header.Set("X-Forwarded-Proto", tc.forwarded)
 			resp := httptest.NewRecorder()
 			auth.setSessionCookie(resp, req, "session", time.Hour)
@@ -514,11 +514,11 @@ func TestAuthCookiePolicy(t *testing.T) {
 			}
 			for index, cookie := range cookies {
 				wantSameSite := http.SameSiteLaxMode
-				if wantNames[index] == sessionCookieName && tc.secure {
+				if wantNames[index] == sessionCookieName && !tc.localSameSite {
 					wantSameSite = http.SameSiteNoneMode
 				}
 				if cookie.Name != wantNames[index] || cookie.Path != "/" || !cookie.HttpOnly ||
-					cookie.Secure != tc.secure || cookie.SameSite != wantSameSite || (cookie.MaxAge < 0) != (index >= 2) {
+					!cookie.Secure || cookie.SameSite != wantSameSite || (cookie.MaxAge < 0) != (index >= 2) {
 					t.Errorf("cookie %d = %v", index, cookie)
 				}
 			}

@@ -134,6 +134,9 @@ test("GitHub login preserves an operator deep link and bounds authenticated retu
   await page.getByLabel("User ID").fill(authMockUserID);
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page).toHaveURL(new URL(deepLink, baseURL).href);
+  expect(await page.context().cookies()).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "arena_session", secure: true, httpOnly: true })]),
+  );
 
   for (const returnTo of ["https://example.invalid/operator", "data:text/plain,fixture", "http://[", "/operator/runs/%xx", "/login"]) {
     await page.goto(`/login?${new URLSearchParams({ return_to: returnTo })}`);
@@ -155,6 +158,9 @@ test("local OIDC lane signs in a second fixed tester account", async ({ page }) 
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page).toHaveURL(/\/($|operator$)/);
   await expect(page.getByText("Signed in as @tester02")).toBeVisible();
+  expect(await page.context().cookies()).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "arena_session", secure: true, httpOnly: true })]),
+  );
 });
 
 test("service-backed operator UI browser lane covers registration, request execution, ranking correction, and artifact access", async ({

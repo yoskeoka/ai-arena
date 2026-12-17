@@ -565,7 +565,6 @@ func (a *AuthService) clearCookie(w http.ResponseWriter, r *http.Request, name s
 }
 
 func (a *AuthService) writeAuthCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge int) {
-	// #nosec G124 -- Secure is required except on an explicitly enabled loopback HTTP listener.
 	cookie := &http.Cookie{
 		Name:     name,
 		Value:    value,
@@ -581,7 +580,6 @@ func (a *AuthService) writeAuthCookie(w http.ResponseWriter, r *http.Request, na
 	if a.loopbackHTTPPort != "" && r.TLS == nil {
 		port, err := loopbackHTTPPort("http://" + r.Host)
 		if err == nil && port == a.loopbackHTTPPort {
-			cookie.Secure = false // Only the explicitly configured loopback HTTP listener can opt out.
 			cookie.SameSite = http.SameSiteLaxMode
 		}
 	}

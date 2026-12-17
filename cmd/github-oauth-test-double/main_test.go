@@ -29,7 +29,7 @@ func TestAuthorizeUsesRegisteredCallback(t *testing.T) {
 			values := url.Values{
 				"user_id": {authtest.DefaultGitHubOAuthTestUserID}, "state": {"state + value"}, "redirect_uri": {candidate},
 			}
-			req := httptest.NewRequest(http.MethodPost, "/authorize", strings.NewReader(values.Encode()))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/authorize", strings.NewReader(values.Encode()))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 			resp := httptest.NewRecorder()
 			handler.ServeHTTP(resp, req)

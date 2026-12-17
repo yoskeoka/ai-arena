@@ -126,6 +126,7 @@ current split-origin では first landing の正本にしない。
   転送ヘッダーの有無で保護属性は変わらない。削除時は発行時と同じ cookie 名と path を使う。
 - ローカル HTTP での cookie 利用は、開発・CI が明示的に有効化し、
   backend の listen address と公開 URL、および frontend の許可 origin が loopback に限られる場合に許可する。
+  ローカル検証は loopback で `Secure` cookie を受け付ける Chromium を使用し、session は `SameSite=Lax` とする。
 - backend CORS は allowlisted frontend origin に対して
   credentials 付き request を許可しなければならない
 - current split-origin の canonical frontend origin は staging と production の Pages origin に限り、
