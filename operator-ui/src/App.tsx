@@ -21,7 +21,7 @@ export default function App() {
   if (isLoginPathname(location.pathname)) {
     return (
       <AppShell>
-        <LoginPage onAuthenticatedReturn={navigateTo} />
+        <LoginPage />
       </AppShell>
     );
   }
@@ -29,7 +29,7 @@ export default function App() {
   if (operatorRoute) {
     return (
       <AppShell>
-        <ProtectedOperatorRoute route={operatorRoute} targetPath={location.pathname + location.search} />
+        <ProtectedOperatorRoute route={operatorRoute} targetPath={location.pathname + location.search + location.hash} />
       </AppShell>
     );
   }
@@ -143,9 +143,9 @@ function UnknownRoute({ pathname }: { pathname: string }) {
 
 function currentLocation() {
   if (typeof window === "undefined") {
-    return { pathname: "/", search: "" };
+    return { pathname: "/", search: "", hash: "" };
   }
-  return { pathname: window.location.pathname, search: window.location.search };
+  return { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash };
 }
 
 function isLoginPathname(pathname: string) {

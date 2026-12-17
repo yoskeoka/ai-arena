@@ -3,11 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { OperatorApiClient } from "../../lib/operatorApiClient";
 import { defaultBaseUrl, messageOf, normalizeBaseUrl } from "../operator/operatorPageSupport";
 
-type LoginPageProps = {
-  onAuthenticatedReturn: (target: string) => void;
-};
+import { parseOperatorRoute } from "../operator/operatorRoutes";
 
-export function LoginPage({ onAuthenticatedReturn }: LoginPageProps) {
+export function LoginPage() {
   const client = useMemo(() => new OperatorApiClient(normalizeBaseUrl(defaultBaseUrl())), []);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string>();
@@ -27,7 +25,7 @@ export function LoginPage({ onAuthenticatedReturn }: LoginPageProps) {
           return;
         }
         if (session.authMode === "enabled" && session.authenticated) {
-          onAuthenticatedReturn(returnTo);
+          window.location.assign(window.location.origin + returnTo);
           return;
         }
         setAuthMode(session.authMode);
@@ -45,10 +43,12 @@ export function LoginPage({ onAuthenticatedReturn }: LoginPageProps) {
     return () => {
       canceled = true;
     };
-  }, [client, onAuthenticatedReturn, returnTo]);
+  }, [client, returnTo]);
 
-  const loginHref = client.githubLoginURL(returnTo, inviteToken);
-	const localOIDCLoginHref = client.localOIDCLoginURL(returnTo, inviteToken);
+  const frontendOrigin = typeof window === "undefined" ? "http://localhost:4173" : window.location.origin;
+  const oauthReturn = frontendOrigin + returnTo;
+  const loginHref = client.githubLoginURL(oauthReturn, inviteToken);
+  const localOIDCLoginHref = client.localOIDCLoginURL(oauthReturn, inviteToken);
 
   return (
     <section className="rounded-[32px] border border-black/10 bg-white/85 p-8 shadow-sm backdrop-blur">
@@ -113,12 +113,20 @@ export function LoginPage({ onAuthenticatedReturn }: LoginPageProps) {
 function resolvedReturnTo() {
   const raw = queryParam("return_to");
   if (raw) {
-    return raw;
+    try {
+      const target = new URL(raw, window.location.href);
+      if (
+        (target.protocol === "http:" || target.protocol === "https:") &&
+        target.origin === window.location.origin &&
+        parseOperatorRoute(target.pathname)
+      ) {
+        return target.pathname + target.search + target.hash;
+      }
+    } catch {
+      // An invalid URL or encoded route falls back to the operator overview.
+    }
   }
-  if (typeof window === "undefined") {
-    return "http://localhost:4173/operator";
-  }
-  return new URL("/operator", window.location.origin).toString();
+  return "/operator";
 }
 
 function queryParam(name: string) {
