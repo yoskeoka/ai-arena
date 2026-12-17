@@ -272,7 +272,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   const gameArtifactID = await page.getByTestId("admitted-artifact-id").textContent();
   expect(gameArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
   await page.getByLabel("Ruleset Version").selectOption(family.rulesetVersion);
-  await page.getByRole("button", { name: "Activate game" }).click();
+  await submitAndExpectCreated(page, "Activate game", "/api/v1/game-registrations");
   await expect(page.getByTestId(`game-row-${registrationID}`)).toContainText(gameArtifactID);
 
   await page.getByTestId("operator-nav-submissions").click();
@@ -283,7 +283,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   await expect(page.getByTestId("ai-bundle-admission")).toBeVisible({ timeout: 30_000 });
   const alphaArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(alphaArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   const bots = await waitForRecord(api, async () => {
     const items = await listItems(api, `${backendBaseURL}/api/v1/bots?scope_id=${encodeURIComponent(registrationID)}`);
     return items.length === 1 ? items : null;
@@ -297,7 +297,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   const revisionArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(revisionArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
   expect(revisionArtifactID).not.toBe(alphaArtifactID);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   await expect(page.getByTestId("ai-bundle-admission")).toHaveCount(0);
 
   await page.getByLabel("Existing bot ID").fill("");
@@ -307,7 +307,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   await expect(page.getByTestId("ai-bundle-admission")).toBeVisible({ timeout: 30_000 });
   const betaArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(betaArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   const activeBots = await waitForRecord(api, async () => {
     const items = await listItems(api, `${backendBaseURL}/api/v1/bots?scope_id=${encodeURIComponent(registrationID)}`);
     return items.length === 2 ? items : null;
@@ -385,6 +385,14 @@ async function runBundleAdmissionFlow(page, api, family) {
   );
 
   return { matchID: createdRequest.match_id, runID: rerunRun.run_id };
+}
+
+async function submitAndExpectCreated(page, button, pathname) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === pathname && response.request().method() === "POST"),
+    page.getByRole("button", { name: button }).click(),
+  ]);
+  expect(response.status(), await response.text()).toBe(201);
 }
 
 async function waitForRequest(api, registrationID) {
