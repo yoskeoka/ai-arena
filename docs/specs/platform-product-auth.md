@@ -220,6 +220,8 @@ provider 固有 subject や login name は `account` に混ぜず、
 
 - local backend callback URL は
   `http://localhost:10000/auth/github/callback`
+- 開発・CI の HTTP 検証では、`ARENA_AUTH_LOOPBACK_HTTP_ORIGIN` に backend の loopback HTTP origin を指定する。
+  backend は同じ port の loopback address で待ち受け、frontend の復帰先も loopback origin に限定する。
 
 ## Browser Verification Seam
 

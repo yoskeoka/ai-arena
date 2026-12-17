@@ -820,8 +820,8 @@ component がともに ready になるまで確認する。
 を実行し、summary には version と health の両方の last observation を残す。
 
 `online-release-staging-verify.yml` の remote Playwright lane も version 確認後に同じ health body を read-only
-で確認する。anonymous session、login redirect、protected operator mutation は従来どおり別の verification
-lane の責務とする。
+で確認する。同じ lane が匿名 session と login redirect を確認し、protected operator mutation は
+local / CI lane で検証する。
 
 ## Release Runbook
 
@@ -858,8 +858,8 @@ production tag は、対象の完全 SHA で remote smoke が成功した証跡�
 配備結果の記録を導入する前の run を確認する場合は、上流 run の `deploy-staging` と配備 summary で
 配備した完全 SHA を調べ、現在の staging backend の `/version` と照合する。
 検証の証跡が必要な場合は、`online-release-staging-verify.yml` を手動で起動し、`commit_sha` に現在配備済みの
-完全 SHA または一意な短縮 SHA を指定する。既定の URL と異なる環境を検証する場合は
-`frontend_url` と `backend_url` を指定する。
+完全 SHA または一意な短縮 SHA を指定する。起動 ref は既定ブランチを指定する。
+`frontend_url` と `backend_url` を指定する場合は、staging inventory の HTTPS origin を使う。
 backend が解決後の完全 SHA と異なる値を返した場合、remote smoke は失敗する。
 
 ## Required Evidence
