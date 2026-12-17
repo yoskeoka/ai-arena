@@ -1,6 +1,8 @@
 GO ?= go
 CARGO ?= cargo
 RUSTUP ?= rustup
+CARGO_BUILD_JOBS ?= 2
+CLIPPY_ALL_TARGETS ?= 0
 ATLAS_VERSION ?= 0.30.0
 SQLC_VERSION ?= 1.31.0
 BUILD_VERSION_SHA ?= $(shell git rev-parse --verify HEAD 2>/dev/null)
@@ -11,6 +13,8 @@ GOMODCACHE = $(GOPATH)/pkg/mod
 GOCACHE = $(CACHE_ROOT)/go-build
 CARGO_TARGET_DIR ?= $(CACHE_ROOT)/cargo-target
 RUST_WASM_TARGET ?= wasm32-wasip1
+JANKEN_RUST_MANIFEST = ./testdata/ai/janken/janken-rust-wasm-ai/Cargo.toml
+CLIPPY_LOCAL_TARGET_FLAGS = $(if $(filter 1,$(CLIPPY_ALL_TARGETS)),--all-targets,)
 AI_ARENA_PG_TEST_DSN ?= postgres://arena:arena@127.0.0.1:55432/arena_service?sslmode=disable
 AI_ARENA_PG_MIGRATION_DSN ?= $(AI_ARENA_PG_TEST_DSN)
 AI_ARENA_PG_ATLAS_DEV_DSN ?= postgres://arena:arena@127.0.0.1:55432/postgres?sslmode=disable
@@ -39,7 +43,7 @@ REVIVE_TESTDATA_DIRS = $(shell git ls-files -- testdata internal/platform/runtim
 REVIVE_SOURCE_PATTERNS = $(shell for dir in cmd games internal e2e; do if [ -d "$$dir" ]; then printf './%s/... ' "$$dir"; fi; done)
 REVIVE_PACKAGE_DIRS = $(shell mkdir -p "$(GOPATH)" "$(GOCACHE)" "$(GOMODCACHE)" >/dev/null 2>&1; env GOPATH="$(GOPATH)" GOMODCACHE="$(GOMODCACHE)" GOCACHE="$(GOCACHE)" $(GO) list -f '{{.Dir}}' $(REVIVE_SOURCE_PATTERNS) | grep -v '/internal/platform/service/postgres/sqlc$$' | tr '\n' ' ')
 
-.PHONY: up down migrate local-dummy-fixture local-invite-url invite-remote start-backend-local start-frontend-local test test-postgres test-remote-version-helper test-remote-health-helper test-release-commit-sha-helper postgres-up postgres-down postgres-schema-apply postgres-migrate-diff postgres-migrate-hash postgres-migrate-baseline postgres-migrate-apply postgres-sqlc-generate seaweed-up seaweed-down seaweed-bootstrap verify-reversi-release-artifacts verify-typespec-generated-client test-wasm-go test-wasm-rust fmt lint lint-goimports lint-vet lint-noctx lint-staticcheck lint-gosec lint-revive render-build render-start build-janken-go-wasm run-janken-go-wasm build-janken-rust-wasm run-janken-rust-wasm-eval run-echo-simultaneous run-echo-sequential
+.PHONY: up down migrate local-dummy-fixture local-invite-url invite-remote start-backend-local start-frontend-local test test-postgres test-remote-version-helper test-remote-health-helper test-release-commit-sha-helper postgres-up postgres-down postgres-schema-apply postgres-migrate-diff postgres-migrate-hash postgres-migrate-baseline postgres-migrate-apply postgres-sqlc-generate seaweed-up seaweed-down seaweed-bootstrap verify-reversi-release-artifacts verify-typespec-generated-client test-wasm-go test-wasm-rust rust-clippy-local rust-clippy fmt lint lint-goimports lint-vet lint-noctx lint-staticcheck lint-gosec lint-revive render-build render-start build-janken-go-wasm run-janken-go-wasm build-janken-rust-wasm run-janken-rust-wasm-eval run-echo-simultaneous run-echo-sequential
 
 export COMPOSE_BAKE = false
 
@@ -154,6 +158,24 @@ test-wasm-go:
 test-wasm-rust:
 	mkdir -p "$(GOPATH)" "$(GOCACHE)" "$(GOMODCACHE)" "$(CARGO_TARGET_DIR)"
 	AI_ARENA_WASM_E2E=1 AI_ARENA_EXPERIMENT_RUST_WASM=1 $(GO_ENV) CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" $(GO) test ./e2e -run '^TestArenaRunnerJankenRustWASMEvaluationPath$$'
+
+rust-clippy-local:
+	mkdir -p "$(CARGO_TARGET_DIR)"
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" $(CARGO) clippy \
+		--manifest-path "$(JANKEN_RUST_MANIFEST)" \
+		--target "$(RUST_WASM_TARGET)" \
+		--jobs "$(CARGO_BUILD_JOBS)" \
+		$(CLIPPY_LOCAL_TARGET_FLAGS) \
+		-- --no-deps -D warnings
+
+rust-clippy:
+	mkdir -p "$(CARGO_TARGET_DIR)"
+	CARGO_TARGET_DIR="$(CARGO_TARGET_DIR)" $(CARGO) clippy \
+		--manifest-path "$(JANKEN_RUST_MANIFEST)" \
+		--target "$(RUST_WASM_TARGET)" \
+		--jobs "$(CARGO_BUILD_JOBS)" \
+		--all-targets \
+		-- --no-deps -D warnings
 
 fmt:
 	mkdir -p "$(GOPATH)" "$(GOCACHE)" "$(GOMODCACHE)"

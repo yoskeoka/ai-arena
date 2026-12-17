@@ -96,5 +96,11 @@ jobs:
       - name: Install Rust WASM target
         run: rustup target add wasm32-wasip1
 
+      - name: Install Rust Clippy component
+        run: rustup component add clippy
+
+      - name: Run Rust-WASM Clippy
+        run: make CARGO_TARGET_DIR=/home/runner/.cargo-target rust-clippy
+
       - name: Run Rust-WASM verification
         run: make GOPATH=/home/runner/go GOMODCACHE=/home/runner/go/pkg/mod GOCACHE=/home/runner/.cache/go-build CARGO_TARGET_DIR=/home/runner/.cargo-target test-wasm-rust

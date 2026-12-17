@@ -38,6 +38,13 @@
 - Treat `record.json.event_log` and `history.json` as source-of-truth / replay inputs, not the default first artifact for ordinary result inspection.
 - When quoting or summarizing dungeon runs for implementation work, prefer compact artifacts first and avoid pasting long per-turn logs unless causal tracing is required.
 
+## Rust Quality Gates
+
+- Janken の Rust-WASM フィクスチャの Rust ソース、Cargo manifest、build script、または取り込み入力を変更した場合、引き渡し前に `make rust-clippy-local` を実行する。lib / bin に加えて test、example、bench、条件付きコードを変更した場合は `CLIPPY_ALL_TARGETS=1` を指定する。
+- 共有入力や toolchain の変更ではフィクスチャへの影響を確認する。影響範囲を限定できない場合は、ローカルと CI で確認した範囲を記録する。Rust に影響しない変更ではこの lint を省略してよい。
+- Cargo を直接実行するときは、必要な非デフォルト feature を明示する。引き渡しにはフィクスチャ、`wasm32-wasip1`、該当 feature、結果を記録する。
+- `make rust-clippy` は CI 用の全ターゲット lint である。`make test-wasm-rust` と同じ `CARGO_TARGET_DIR` を使う場合は、両コマンドを直列に実行する。
+
 ## Deterministic Golden Discipline
 
 - When an ai-arena PR updates a deterministic regression golden, use the ai-arena local `.github/PULL_REQUEST_TEMPLATE.md` section for that update, check the golden-update box, and explain why the update is allowed.
