@@ -399,4 +399,18 @@ func TestLocalRankingStoreRejectsDotSegmentsAndExternalSymlinks(t *testing.T) {
 	if got, err := os.ReadFile(external); err != nil || string(got) != string(data) {
 		t.Fatalf("external snapshot changed: %q, %v", got, err)
 	}
+
+	rankingRoot := filepath.Join(base, localRankingDirectory)
+	if err := os.Rename(rankingRoot, filepath.Join(filepath.Dir(rankingRoot), "other")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other", rankingRoot); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Get(ctx, scope); err == nil || errors.Is(err, ErrRankingSnapshotNotFound) {
+		t.Errorf("read through a replaced ranking directory: %v", err)
+	}
+	if _, err := store.Put(ctx, RankingSnapshot{Scope: scope}); err == nil {
+		t.Fatal("write accepted a replacement ranking directory")
+	}
 }

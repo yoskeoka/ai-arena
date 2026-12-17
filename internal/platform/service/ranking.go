@@ -331,20 +331,58 @@ func (s *LocalRankingSnapshotStore) Put(_ context.Context, snapshot RankingSnaps
 	return filepath.Join(s.baseDir, localRankingDirectory, relative), nil
 }
 
-const localRankingDirectory = ".arena-service/rankings"
+const (
+	localServiceDirectory = ".arena-service"
+	localRankingDirectory = localServiceDirectory + "/rankings"
+)
 
 func (s *LocalRankingSnapshotStore) openRoot(create bool) (*os.Root, error) {
-	base, err := os.OpenRoot(s.baseDir)
-	if err != nil {
-		return nil, err
-	}
-	defer base.Close()
 	if create {
-		if err := base.MkdirAll(localRankingDirectory, 0o750); err != nil {
+		if err := os.MkdirAll(s.baseDir, 0o750); err != nil {
 			return nil, err
 		}
 	}
-	return base.OpenRoot(localRankingDirectory)
+	root, err := os.OpenRoot(s.baseDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range []string{localServiceDirectory, "rankings"} {
+		child, err := openRankingDirectory(root, name, create)
+		_ = root.Close()
+		if err != nil {
+			return nil, err
+		}
+		root = child
+	}
+	return root, nil
+}
+
+func openRankingDirectory(parent *os.Root, name string, create bool) (*os.Root, error) {
+	if create {
+		if err := parent.Mkdir(name, 0o750); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
+	expected, err := parent.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !expected.IsDir() {
+		return nil, fmt.Errorf("service: ranking storage requires a directory at %s", name)
+	}
+	child, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := child.Stat(".")
+	if err == nil && os.SameFile(expected, actual) {
+		return child, nil
+	}
+	_ = child.Close()
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("service: ranking directory changed while opening %s", name)
 }
 
 func rankingSnapshotPath(scope RankingScope) string {
