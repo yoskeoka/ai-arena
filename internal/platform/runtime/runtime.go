@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 	"time"
 
@@ -64,6 +65,18 @@ const stdinCloseGracePeriod = 50 * time.Millisecond
 
 // Start launches a runtime adapter for the selected backend.
 func Start(ctx context.Context, cfg Config) (*Adapter, error) {
+	return start(ctx, cfg, nil)
+}
+
+// StartInRoot confines a WASM module read to root. ModulePath must be root-relative.
+func StartInRoot(ctx context.Context, cfg Config, root *os.Root) (*Adapter, error) {
+	if root == nil || cfg.Kind != KindWASMWASI {
+		return nil, errors.New("runtime: WASM root and runtime kind are required")
+	}
+	return start(ctx, cfg, root)
+}
+
+func start(ctx context.Context, cfg Config, root *os.Root) (*Adapter, error) {
 	switch cfg.Kind {
 	case "", KindLocalSubprocess:
 		impl, err := startLocalSubprocess(ctx, cfg)
@@ -72,7 +85,7 @@ func Start(ctx context.Context, cfg Config) (*Adapter, error) {
 		}
 		return &Adapter{impl: impl}, nil
 	case KindWASMWASI:
-		impl, err := startWASMWASI(ctx, cfg)
+		impl, err := startWASMWASI(ctx, cfg, root)
 		if err != nil {
 			return nil, err
 		}

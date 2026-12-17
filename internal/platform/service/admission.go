@@ -126,51 +126,78 @@ func (c *LocalDryRunChecker) Check(ctx context.Context, submission MatchSubmissi
 }
 
 func validateRegisteredArtifact(baseDir string, meta contract.GameMetadata, artifactRef string) (catalog.LoadedEntry, error) {
-	entryPath, err := resolveLocalArtifactRef(baseDir, artifactRef)
-	if err != nil {
-		return catalog.LoadedEntry{}, fmt.Errorf("artifact_ref invalid: %w", err)
-	}
-	loaded, err := catalog.LoadEntry(catalog.GameMetadata(meta), entryPath)
+	root, err := openArtifactRoot(baseDir)
 	if err != nil {
 		return catalog.LoadedEntry{}, err
 	}
-	if err := ensureRuntimeStartable(baseDir, loaded.Runtime); err != nil {
+	defer root.Close()
+	return loadRegisteredArtifact(root, catalog.GameMetadata(meta), artifactRef)
+}
+
+func openArtifactRoot(baseDir string) (*os.Root, error) {
+	baseDir, err := filepath.Abs(baseDir)
+	if err != nil {
+		return nil, err
+	}
+	return os.OpenRoot(baseDir)
+}
+
+func loadRegisteredArtifact(root *os.Root, meta catalog.GameMetadata, artifactRef string) (catalog.LoadedEntry, error) {
+	entryPath, err := resolveLocalArtifactRef(root.Name(), artifactRef)
+	if err != nil {
+		return catalog.LoadedEntry{}, fmt.Errorf("artifact_ref invalid: %w", err)
+	}
+	loaded, err := catalog.LoadEntryInRoot(meta, root, entryPath)
+	if err != nil {
+		return catalog.LoadedEntry{}, err
+	}
+	cfg := &loaded.Runtime
+	switch cfg.Kind {
+	case "", runtime.KindLocalSubprocess:
+		err = ensureCommandStartable(root, cfg.Command)
+	case runtime.KindWASMWASI:
+		cfg.ModulePath, err = artifactRelativePath(root.Name(), cfg.ModulePath)
+		if err == nil {
+			_, err = root.Stat(cfg.ModulePath)
+		}
+	default:
+		err = fmt.Errorf("unsupported runtime kind %q", cfg.Kind)
+	}
+	if err != nil {
 		return catalog.LoadedEntry{}, fmt.Errorf("runtime entrypoint invalid: %w", err)
 	}
 	return loaded, nil
 }
 
 func resolveLocalArtifactRef(baseDir, artifactRef string) (string, error) {
-	if strings.TrimSpace(artifactRef) == "" {
-		return "", fmt.Errorf("artifact_ref is required")
-	}
 	if parsed, err := url.Parse(artifactRef); err == nil && parsed.Scheme != "" {
 		if parsed.Scheme != "file" {
 			return "", fmt.Errorf("unsupported artifact_ref scheme %q", parsed.Scheme)
 		}
-		if parsed.Host != "" && parsed.Host != "localhost" {
-			return "", fmt.Errorf("unsupported file host %q", parsed.Host)
+		if parsed.User != nil || (parsed.Host != "" && parsed.Host != "localhost") {
+			return "", fmt.Errorf("expected a local file host")
 		}
-		return filepath.Clean(parsed.Path), nil
+		artifactRef = parsed.Path
 	}
-	if filepath.IsAbs(artifactRef) {
-		return filepath.Clean(artifactRef), nil
-	}
-	return filepath.Join(baseDir, filepath.Clean(artifactRef)), nil
+	return artifactRelativePath(baseDir, artifactRef)
 }
 
-func ensureRuntimeStartable(baseDir string, cfg runtime.Config) error {
-	switch cfg.Kind {
-	case "", runtime.KindLocalSubprocess:
-		return ensureCommandStartable(baseDir, cfg.Command)
-	case runtime.KindWASMWASI:
-		return ensurePathExists(cfg.ModulePath)
-	default:
-		return fmt.Errorf("unsupported runtime kind %q", cfg.Kind)
+func artifactRelativePath(baseDir, name string) (string, error) {
+	if filepath.IsAbs(name) {
+		var err error
+		name, err = filepath.Rel(baseDir, name)
+		if err != nil {
+			return "", err
+		}
 	}
+	name = filepath.Clean(name)
+	if name == "." || !filepath.IsLocal(name) {
+		return "", fmt.Errorf("path must name a file within the artifact root")
+	}
+	return name, nil
 }
 
-func ensureCommandStartable(baseDir string, command []string) error {
+func ensureCommandStartable(root *os.Root, command []string) error {
 	if len(command) == 0 {
 		return fmt.Errorf("runtime.command is required")
 	}
@@ -179,12 +206,12 @@ func ensureCommandStartable(baseDir string, command []string) error {
 		if err != nil {
 			return err
 		}
-		return ensureCommandTargetExists(baseDir, target)
+		return ensureCommandTargetExists(root, target)
 	}
 	if !looksLikePath(command[0]) {
 		return nil
 	}
-	return ensureCommandTargetExists(baseDir, command[0])
+	return ensureCommandTargetExists(root, command[0])
 }
 
 func goRunTarget(command []string) (string, error) {
@@ -215,20 +242,13 @@ func goRunTarget(command []string) (string, error) {
 	return "", fmt.Errorf("go run command is missing a package or file target")
 }
 
-func ensureCommandTargetExists(baseDir, target string) error {
-	resolved := target
-	if !filepath.IsAbs(target) {
-		resolved = filepath.Join(baseDir, filepath.Clean(target))
-	}
-	return ensurePathExists(resolved)
-}
-
-func ensurePathExists(path string) error {
-	// #nosec G703 -- admission only probes operator-selected local paths after prior path/URI validation.
-	if _, err := os.Stat(path); err != nil {
+func ensureCommandTargetExists(root *os.Root, target string) error {
+	name, err := artifactRelativePath(root.Name(), target)
+	if err != nil {
 		return err
 	}
-	return nil
+	_, err = root.Stat(name)
+	return err
 }
 
 func looksLikePath(value string) bool {
