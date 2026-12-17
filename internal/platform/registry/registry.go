@@ -62,6 +62,9 @@ type DescriptorRecord struct {
 	BuildMode        BuildMode
 	BuilderID        string
 	BuildConstraints BuildConstraints
+
+	// Set only on cache hits so materialization can invalidate that source.
+	invalidateCachedArtifact func()
 }
 
 // GameDescriptor resolves build functions for one registry entry.

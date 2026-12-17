@@ -571,3 +571,33 @@ func assertPathExists(t *testing.T, path string) {
 		t.Fatalf("expected path %q to exist: %v", path, err)
 	}
 }
+
+func TestDescriptorCacheSize(t *testing.T) {
+	for _, tc := range []struct {
+		value   string
+		want    int
+		wantErr bool
+	}{
+		{value: "0"},
+		{value: "101", want: 101},
+		{value: "", wantErr: true},
+		{value: "-1", wantErr: true},
+		{value: "+1", wantErr: true},
+		{value: "10k", wantErr: true},
+		{value: " 10", wantErr: true},
+		{value: "9223372036854775808", wantErr: true},
+	} {
+		t.Setenv(descriptorCacheSizeEnv, tc.value)
+		got, err := descriptorCacheSize()
+		if got != tc.want || (err != nil) != tc.wantErr {
+			t.Errorf("descriptorCacheSize(%q) = %d, %v", tc.value, got, err)
+		}
+	}
+	if err := os.Unsetenv(descriptorCacheSizeEnv); err != nil {
+		t.Fatal(err)
+	}
+	got, err := descriptorCacheSize()
+	if got != 100 || err != nil {
+		t.Fatalf("descriptorCacheSize(unset) = %d, %v", got, err)
+	}
+}

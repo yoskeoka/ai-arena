@@ -13,6 +13,7 @@ import (
 
 	"github.com/yoskeoka/ai-arena/artifactbundle"
 	"github.com/yoskeoka/ai-arena/internal/platform/catalog"
+	"github.com/yoskeoka/ai-arena/internal/platform/registry"
 )
 
 var allowedOperatorOrigins = map[string]struct{}{
@@ -712,11 +713,19 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 }
 
 func writeError(w http.ResponseWriter, status int, err error) {
+	var unavailable *registry.ArtifactUnavailableError
+	if errors.As(err, &unavailable) {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Game artifact temporarily unavailable. Please try again."})
+		return
+	}
 	writeJSON(w, status, map[string]string{"error": err.Error()})
 }
 
 func statusCodeForServiceError(err error) int {
+	var unavailable *registry.ArtifactUnavailableError
 	switch {
+	case errors.As(err, &unavailable):
+		return http.StatusInternalServerError
 	case errors.Is(err, ErrQueueRecordNotFound), errors.Is(err, ErrGameRegistrationNotFound), errors.Is(err, ErrAISubmissionNotFound), errors.Is(err, ErrRankingSnapshotNotFound):
 		return http.StatusNotFound
 	case errors.Is(err, ErrConflict):

@@ -13,12 +13,6 @@ import (
 	"github.com/yoskeoka/ai-arena/internal/platform/match"
 )
 
-type failingExternalStore struct{ err error }
-
-func (s failingExternalStore) Lookup(context.Context, RegistryKey) (DescriptorRecord, error) {
-	return DescriptorRecord{}, s.err
-}
-
 func TestLookupFindsDescriptorByGameIDAndMajorVersion(t *testing.T) {
 	descriptor, err := Lookup(janken.GameID, "2.9.4")
 	if err != nil {
@@ -204,7 +198,9 @@ func TestExternalPrimaryStoreDoesNotFallbackOnPrimaryFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := errors.New("database unavailable")
-	store, err := NewExternalPrimaryStore(failingExternalStore{err: want}, fallback)
+	source := newCacheTestSource(t)
+	source.keyError = want
+	store, err := NewExternalPrimaryStore(NewCachedDescriptorStore(source, 1, nil), fallback)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,5 +364,42 @@ func stubDescriptorBuilder(mode BuildMode, rulesets []string) DescriptorBuilder 
 		SnapshotFromHistory: func(BuildSpec, []match.Event, int) (game.Snapshot, error) {
 			return game.Snapshot{}, nil
 		},
+	}
+}
+
+func TestCachedExternalPrimaryPreservesLookupSemantics(t *testing.T) {
+	ctx := context.Background()
+	builtin := cacheTestRecord("game", "1.0.0", "sha256:builtin")
+	external := cacheTestRecord("game", "1.1.0", "sha256:external")
+	fallback, err := NewInMemoryStore(builtin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := newCacheTestSource(t)
+	tiered, err := NewExternalPrimaryStore(NewCachedDescriptorStore(source, 1, nil), fallback)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := tiered.Lookup(ctx, builtin.RegistryKey)
+	if err != nil || got.ArtifactID != builtin.ArtifactID {
+		t.Fatalf("built-in fallback = %+v, %v", got, err)
+	}
+	if err := tiered.Register(ctx, external); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		got, err := tiered.Lookup(ctx, builtin.RegistryKey)
+		if err != nil || got.ArtifactID != external.ArtifactID {
+			t.Fatalf("external selection = %+v, %v", got, err)
+		}
+	}
+	if got := source.keyReads.Load(); got != 2 {
+		t.Fatalf("durable key reads = %d, want 2", got)
+	}
+	if _, err := tiered.LookupArtifact(ctx, builtin.ArtifactID); !errors.Is(err, ErrRecordNotFound) {
+		t.Fatalf("built-in exact lookup = %v, want external miss", err)
+	}
+	if got, err := tiered.LookupArtifact(ctx, external.ArtifactID); err != nil || got.ArtifactID != external.ArtifactID {
+		t.Fatalf("external exact lookup = %+v, %v", got, err)
 	}
 }

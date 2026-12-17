@@ -160,8 +160,8 @@ artifact-backed game activation はこの exact path を使う。uploaded descri
 manifest / descriptor の整合性で決まり、exact identity の lookup 失敗や metadata 不整合時に version lookup、
 built-in descriptor、game ID hard-code へ fallback してはならない。
 
-Postgres を configured した operated service では external/admitted tier の metadata を durable store から
-毎回読む。通常 key lookup は durable tier に対象 key がない場合だけ built-in へ fallback してよいが、
+Postgres を使用する service では external/admitted tier の metadata を durable store から取得する。
+通常 key lookup は durable tier に対象 key がない場合だけ built-in へ fallback してよいが、
 durable read failure または invalid metadata は lookup failure とし fallback してはならない。exact artifact
 lookup は external-only であり、version や built-in へ fallback しない。service restart/redeploy 後も同じ
 exact digest を request admission と worker session construction で解決できなければならない。
@@ -169,6 +169,23 @@ exact digest を request admission と worker session construction で解決で�
 この failure contract は incomplete durable descriptor にも適用する。通常 lookup と exact artifact lookup は
 incomplete row を skip して別 version や built-in を選んではならず、activation と match admission もその error を
 返す。usable 状態への復旧は lookup 時の補完ではなく、上記の検証済み同一 artifact の再 admission に限る。
+
+### プロセス内 descriptor cache
+
+各 service process は、durable lookup に成功した検証済み metadata を最大 60 分保持できる。
+期限は保持開始時に確定し、参照しても延長されない。既定の上限は 100 descriptor であり、
+通常 key と exact digest の両方で参照できても 1 件と数える。上限に達したら、最も長く参照されて
+いない descriptor を取り除く。上限を 0 にすると無効になる。未検出と lookup error は保持しない。
+
+通常 key は durable store がその key で選んだ release だけを参照する。exact lookup は指定した
+immutable digest だけを返す。登録・更新の成功時は同一 process 内の該当 digest と通常 key を
+無効化する。別 process の通常 key は保持期限まで以前の release を返し得る。
+
+保持対象は descriptor metadata に限る。archive、WASM bytes や展開先は、session の起動時に
+設定済みの artifact backend から準備する。cache から取得した descriptor の artifact の準備に
+失敗した場合は、該当 descriptor を無効化し、operator には HTTP 500 で再試行を促す。
+同じ request 内での再試行、別 release への切り替え、durable row や artifact の削除は行わない。
+worker は通常の failure evidence を残す。該当 descriptor が必要な次回の試行は durable lookup に戻る。
 
 ## registered game の最小要件
 
