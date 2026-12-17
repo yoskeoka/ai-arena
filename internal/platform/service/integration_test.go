@@ -151,10 +151,13 @@ func TestEnsureCommandStartableSupportsGoRunFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	command := []string{"go", "run", "-mod=mod", "-tags", "integration", "./testdata/ai/janken/janken-rock-ai"}
-
-	if err := ensureCommandStartable(root, command); err != nil {
-		t.Fatalf("ensureCommandStartable() error = %v", err)
+	for _, command := range [][]string{
+		{"go", "run", "-mod=mod", "-tags", "integration", "./testdata/ai/janken/janken-rock-ai"},
+		{"go", "run", "."},
+	} {
+		if err := ensureCommandStartable(root, command); err != nil {
+			t.Errorf("ensureCommandStartable(%q): %v", command, err)
+		}
 	}
 }
 

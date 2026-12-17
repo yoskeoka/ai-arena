@@ -158,7 +158,11 @@ func loadRegisteredArtifact(root *os.Root, meta catalog.GameMetadata, artifactRe
 	case runtime.KindWASMWASI:
 		cfg.ModulePath, err = artifactRelativePath(root.Name(), cfg.ModulePath)
 		if err == nil {
-			_, err = root.Stat(cfg.ModulePath)
+			var info os.FileInfo
+			info, err = root.Stat(cfg.ModulePath)
+			if err == nil && !info.Mode().IsRegular() {
+				err = fmt.Errorf("WASM module must be a regular file")
+			}
 		}
 	default:
 		err = fmt.Errorf("unsupported runtime kind %q", cfg.Kind)
@@ -170,6 +174,9 @@ func loadRegisteredArtifact(root *os.Root, meta catalog.GameMetadata, artifactRe
 }
 
 func resolveLocalArtifactRef(baseDir, artifactRef string) (string, error) {
+	if strings.TrimSpace(artifactRef) == "" {
+		return "", fmt.Errorf("artifact_ref is required")
+	}
 	if parsed, err := url.Parse(artifactRef); err == nil && parsed.Scheme != "" {
 		if parsed.Scheme != "file" {
 			return "", fmt.Errorf("unsupported artifact_ref scheme %q", parsed.Scheme)
@@ -190,11 +197,10 @@ func artifactRelativePath(baseDir, name string) (string, error) {
 			return "", err
 		}
 	}
-	name = filepath.Clean(name)
-	if name == "." || !filepath.IsLocal(name) {
-		return "", fmt.Errorf("path must name a file within the artifact root")
+	if !filepath.IsLocal(name) {
+		return "", fmt.Errorf("path must stay within the artifact root")
 	}
-	return name, nil
+	return filepath.Clean(name), nil
 }
 
 func ensureCommandStartable(root *os.Root, command []string) error {
