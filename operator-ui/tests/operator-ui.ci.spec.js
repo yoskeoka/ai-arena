@@ -116,6 +116,25 @@ test("auth-enabled signup lane bootstraps a signup-only GitHub user via invite",
   await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
 });
 
+test("GitHub login preserves an operator deep link and bounds authenticated return targets", async ({ page, baseURL }) => {
+  test.skip(!authEnabled || localOIDCEnabled, "GitHub auth-only scenario");
+  const deepLink = "/operator/rankings?source=login#results";
+  await page.goto(deepLink);
+  await page.getByRole("link", { name: "Continue with GitHub" }).click();
+  await page.getByLabel("User ID").fill(authMockUserID);
+  await page.getByRole("button", { name: "Login" }).click();
+  await expect(page).toHaveURL(new URL(deepLink, baseURL).href);
+
+  for (const returnTo of ["https://example.invalid/operator", "data:text/plain,fixture", "http://[", "/operator/runs/%xx", "/login"]) {
+    await page.goto(`/login?${new URLSearchParams({ return_to: returnTo })}`);
+    await expect(page).toHaveURL(new URL("/operator", baseURL).href);
+  }
+  await page.goto(`/login?${new URLSearchParams({ return_to: deepLink })}`);
+  await expect(page).toHaveURL(new URL(deepLink, baseURL).href);
+  await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+});
+
 test("local OIDC lane signs in a second fixed tester account", async ({ page }) => {
   test.skip(!localOIDCEnabled, "local OIDC-only scenario");
   await page.goto("/");
