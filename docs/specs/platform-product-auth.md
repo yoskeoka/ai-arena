@@ -107,7 +107,7 @@ current split-origin では first landing の正本にしない。
 - frontend は protected route 到達時、
   anonymous browser を `/login?return_to=<target>` へ送ってよい
 - frontend の login 画面は、`return_to` を現在の frontend URL を基準に解決する。
-  同じ HTTP(S) origin にある既存の operator route を許可し、query と fragment を保持する。
+  同じ HTTP(S) origin にある既存の operator route を許可し、query を保持する。
   解決できない値や許可範囲外の値は `/operator` に戻す。
 - OAuth には検証済みの絶対 URL を渡し、認証済みブラウザーの復帰にも同じ解決結果を使う。
   backend の callback は allowlisted frontend origin に遷移先を制限する。

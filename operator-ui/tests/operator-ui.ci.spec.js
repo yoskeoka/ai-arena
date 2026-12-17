@@ -128,7 +128,7 @@ test("auth-enabled signup lane bootstraps a signup-only GitHub user via invite",
 
 test("GitHub login preserves an operator deep link and bounds authenticated return targets", async ({ page, baseURL }) => {
   test.skip(!authEnabled || localOIDCEnabled, "GitHub auth-only scenario");
-  const deepLink = "/operator/rankings?source=login#results";
+  const deepLink = "/operator/rankings?source=login";
   await page.goto(deepLink);
   await page.getByRole("link", { name: "Continue with GitHub" }).click();
   await page.getByLabel("User ID").fill(authMockUserID);

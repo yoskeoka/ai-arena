@@ -29,7 +29,7 @@ export default function App() {
   if (operatorRoute) {
     return (
       <AppShell>
-        <ProtectedOperatorRoute route={operatorRoute} targetPath={location.pathname + location.search + location.hash} />
+        <ProtectedOperatorRoute route={operatorRoute} targetPath={location.pathname + location.search} />
       </AppShell>
     );
   }
@@ -143,9 +143,9 @@ function UnknownRoute({ pathname }: { pathname: string }) {
 
 function currentLocation() {
   if (typeof window === "undefined") {
-    return { pathname: "/", search: "", hash: "" };
+    return { pathname: "/", search: "" };
   }
-  return { pathname: window.location.pathname, search: window.location.search, hash: window.location.hash };
+  return { pathname: window.location.pathname, search: window.location.search };
 }
 
 function isLoginPathname(pathname: string) {

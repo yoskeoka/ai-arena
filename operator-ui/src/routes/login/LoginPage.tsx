@@ -120,7 +120,7 @@ function resolvedReturnTo() {
         target.origin === window.location.origin &&
         parseOperatorRoute(target.pathname)
       ) {
-        return target.pathname + target.search + target.hash;
+        return target.pathname + target.search;
       }
     } catch {
       // An invalid URL or encoded route falls back to the operator overview.
