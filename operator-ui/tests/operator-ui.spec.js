@@ -108,7 +108,8 @@ test("Requests keeps matches that still need follow-up", async ({ page }) => {
   );
 
   await page.goto("/operator/requests");
-  const requests = page.getByTestId("operator-panel-requests");
+  const requests = page.getByTestId("operator-panel-accepted-requests");
+  await expect(requests).toContainText("ready");
   await expect(requests.getByTestId("request-row-pending")).toBeVisible();
   await expect(requests.getByTestId("request-row-rerun")).toBeVisible();
   await expect(requests.getByTestId("request-row-official")).toHaveCount(0);

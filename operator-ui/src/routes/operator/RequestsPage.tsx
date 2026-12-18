@@ -88,7 +88,7 @@ export function RequestsPage({ baseUrl }: RequestsPageProps) {
         status={listState}
         error={listError}
         hint={hintFor(listError)}
-        testId="operator-panel-requests"
+        testId="operator-panel-accepted-requests"
       >
         {items.length === 0 ? (
           <p className="text-sm text-black/60">No accepted requests yet.</p>
