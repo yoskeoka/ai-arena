@@ -372,6 +372,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   }
 
   await page.getByTestId("operator-nav-requests").click();
+  await expect(page.getByTestId("operator-panel-requests")).toContainText("ready");
   await expect(page.getByTestId(`request-row-${createdRequest.request_id}`)).toHaveCount(0);
 
   await waitForRecord(api, async () => {

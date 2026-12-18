@@ -25,7 +25,7 @@ export function RequestsPage({ baseUrl }: RequestsPageProps) {
     setListState((current) => (current === "ready" ? current : "loading"));
     try {
       const response = await client.listMatchRequests();
-      setItems(response);
+      setItems(response.filter((item) => item.lifecycleState !== "completed" || !item.officialRunId));
       setListState("ready");
       setListError(undefined);
     } catch (error) {

@@ -86,3 +86,30 @@ test("local operator UI browser lane covers active, completed detail, artifact a
     await expect(metadata.locator("dd")).toHaveClass(/(?:^|\s)text-paper(?:\s|$)/);
   }
 });
+
+test("Requests keeps matches that still need follow-up", async ({ page }) => {
+  const request = {
+    game_registration_id: "echo-count-v2",
+    game: { game_id: "echo-count", game_version: "2.0.0", ruleset_version: "regular" },
+    participants: [],
+    output_dir: "matches",
+    source: "manual",
+  };
+  await page.route("**/api/v1/match-requests", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { ...request, request_id: "official", match_id: "match-1", latest_run_id: "run-1", official_run_id: "run-1", lifecycle_state: "completed" },
+          { ...request, request_id: "pending", match_id: "match-2", latest_run_id: "run-2", lifecycle_state: "completed" },
+          { ...request, request_id: "rerun", match_id: "match-3", latest_run_id: "run-4", official_run_id: "run-3", lifecycle_state: "queued" },
+        ],
+      },
+    }),
+  );
+
+  await page.goto("/operator/requests");
+  const requests = page.getByTestId("operator-panel-requests");
+  await expect(requests.getByTestId("request-row-pending")).toBeVisible();
+  await expect(requests.getByTestId("request-row-rerun")).toBeVisible();
+  await expect(requests.getByTestId("request-row-official")).toHaveCount(0);
+});
