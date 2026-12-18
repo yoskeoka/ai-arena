@@ -44,7 +44,10 @@ mkdir -p "$store_dir" "$xdg_data_home" "$pnpm_home"
 export XDG_DATA_HOME="$xdg_data_home"
 export PNPM_HOME="$pnpm_home"
 
-"$repo_root/tools/dev/ensure-pnpm-install.sh" "$operator_ui_dir"
+case "${OPERATOR_UI_LANE:-}" in
+  ci-*) ;;
+  *) "$repo_root/tools/dev/ensure-pnpm-install.sh" "$operator_ui_dir" ;;
+esac
 
 cd "$operator_ui_dir"
 pnpm_config_store_dir="$store_dir" pnpm exec vite --host "$host" --port "$port" --strictPort

@@ -109,7 +109,6 @@
     staging / production の外部 log retention は、成立済みの最小運営サイクルを拡張・保守する課題として残し、
     Phase 8 の開始条件にはしない
     - active plan: `0086-platform-online-foundation-03-04-matchmaking-ranking-follow-up-09-ranking-fact-store`、
-      `0096-operator-ui-browser-playwright-hang-runtime-alignment`、
       `0124-operator-registration-and-bot-cleanup`
     - active issue: `0040-legacy-ai-submission-retirement`、`0041-staging-production-observability-evidence-gap`、
       `0119-staging-owned-bot-list-persistence`、`0124-production-render-queue-schema-missing`

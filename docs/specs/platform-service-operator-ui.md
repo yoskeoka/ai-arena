@@ -154,21 +154,33 @@ contributor / operator / AI agent が依存してよい canonical local entrypoi
 - `pnpm run verify:local`
 - `pnpm run verify:local:real`
 - `pnpm run verify:local:auth`
+- `pnpm run verify:local:oidc`
 
 lane の mode 実装詳細、artifact dir 既定値、auth/mock distinction は helper 側へ閉じ込めなければならない。
 default 成功時 output は quiet summary と exec log path に留め、
 full diagnostic は explicit verbose opt-in 時だけ常時露出してよい。
 failure 時も wrapper は full output の貼り返しではなく、exec log path と短い診断導線だけを返してよい。
 
-dedicated CI browser lane の browser provisioning は、local canonical lane の Playwright browser bootstrap helper へ隠してはならない。
+### 検証 runtime の責務
 
-- current host-runner lane は workflow-managed `chrome` runtime を使ってよい
-- workflow は browser version と executable presence を job log 上で明示しなければならない
-- dedicated CI lane は `OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP=1` により local helper の `playwright install chromium` fallback を bypass しなければならない
-- lane ごとに runtime が異なっても、acceptance surface と artifact contract は共通に保たなければならない
+| Lane | Browser | PostgreSQL | SeaweedFS |
+| --- | --- | --- | --- |
+| Local fixture | local helper が必要時に Chromium を準備する | 不要 | 不要 |
+| Local real / auth / OIDC | local helper が必要時に Chromium を準備する | local harness が起動し、検証用 schema を準備する | real lane の local harness が準備する。準備できない場合は filesystem を使用できる |
+| Dedicated CI file-backed / OIDC | workflow が Chrome を供給する | workflow が service を起動し、認証用 schema を適用する | 不要。artifact は filesystem を使用する |
+| Dedicated CI Postgres | workflow が Chrome を供給する | workflow が service を起動し、検証用 schema を適用する | workflow が S3 endpoint と検証用 bucket を準備する |
+| Remote staging | workflow が Playwright 公式 image から Chromium を供給する | deploy 済み service が所有する | deploy 済み service が artifact storage を所有する |
 
-dedicated CI browser lane は、browser runtime を repo checkout 外の pinned Playwright 公式 image へ載せてもよい。
-ただし image version は repo が使う `@playwright/test` version と一致しなければならない。
+dedicated CI は `verify:ci:*`、remote staging は `verify:remote` を入口とし、
+workflow が依存 package と runtime の準備を済ませてから実行する。
+CI の検証 helper は供給済みの service に接続し、検証対象の frontend、backend、認証 test double を起動する。
+remote staging は deploy 済みの URL に接続する。ローカル向けの browser 自動準備は local lane の入口で選択する。
+
+host-runner の dedicated CI は browser version と executable presence を job log で確認できるようにする。
+dedicated CI を pinned Playwright 公式 image に移す場合は、image と `@playwright/test` の version を一致させ、
+各 lane に必要な PostgreSQL と S3 endpoint を job container から到達可能にする。
+file-backed lane は認証用 PostgreSQL を引き続き必要とし、Postgres lane はさらに S3 endpoint と初期化済み bucket を必要とする。
+acceptance surface と artifact contract は runtime にかかわらず共通とする。
 
 auth-enabled GitHub regression lane は、current public login hand の regression capture を目的とする。
 

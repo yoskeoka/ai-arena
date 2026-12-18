@@ -125,8 +125,16 @@ playwright_log="$artifact_dir/playwright.exec.log"
 export XDG_DATA_HOME="$xdg_data_home"
 export PNPM_HOME="$pnpm_home"
 
-"$repo_root/tools/dev/ensure-pnpm-install.sh" "$operator_ui_dir"
-"$repo_root/tools/dev/ensure-operator-ui-playwright-browser.sh"
+case "$lane" in
+  ci-*)
+    : "${AI_ARENA_PG_TEST_DSN:?CI browser lane requires a workflow-provisioned PostgreSQL DSN}"
+    ;;
+  remote)
+    ;;
+  *)
+    "$repo_root/tools/dev/ensure-operator-ui-playwright-browser.sh"
+    ;;
+esac
 
 cd "$operator_ui_dir"
 export pnpm_config_store_dir="$store_dir"

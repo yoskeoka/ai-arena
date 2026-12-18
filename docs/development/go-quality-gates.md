@@ -125,7 +125,7 @@ checked-in generated code は comment policy の対象外としてよい。
 - `operator-ui` の browser verification は default `go-ci` workflow へ入れない
 - file-backed browser lane と Postgres + S3-compatible browser lane は dedicated GitHub Actions workflow/job に分離する
 - dedicated browser lane は `make test` / `make test-postgres` の代替ではなく、operator UI regression を補足する追加 gate として扱う
-- file-backed browser lane は actual `arena-service` を filesystem artifact backend + in-memory queue store で起動してよい
-- durable browser lane は actual `arena-service` を Postgres metadata backend + S3-compatible artifact backend で起動し、schema apply と object-storage bootstrap を browser run 前に完了しなければならない
-- dedicated browser lane の canonical frontend command は `operator-ui/` の `pnpm` scripts とし、failure artifact は Playwright output と backend/frontend logs を upload する
-- host-runner の dedicated browser lane は local browser bootstrap helper に browser install を委譲せず、workflow 上で browser runtime の executable presence / version を診断可能にしなければならない
+- file-backed lane と OIDC lane は filesystem artifact backend を使用し、認証用 PostgreSQL を workflow の service として供給する
+- Postgres lane は metadata 用 PostgreSQL と S3-compatible artifact backend を使用し、workflow が SeaweedFS を起動して bucket を準備する
+- 各 job は browser test を開始する前に workflow step で schema を適用し、host runner 上の Chrome executable と version を記録する
+- `operator-ui/` の `verify:ci:*` は用意済みの runtime を使用し、検証対象の frontend、backend、認証 test double を起動する。failure 時は Playwright output と backend/frontend logs を upload する

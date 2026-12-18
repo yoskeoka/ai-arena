@@ -11,6 +11,10 @@ auth_mock_port=${OPERATOR_UI_AUTH_MOCK_PORT:-10001}
 oidc_mock_port=${OPERATOR_UI_OIDC_MOCK_PORT:-10002}
 log_to_file=${OPERATOR_UI_LOG_TO_FILE:-}
 reset_postgres=${OPERATOR_UI_RESET_POSTGRES:-0}
+case "${OPERATOR_UI_LANE:-}" in
+  ci-*) reset_postgres=0; external_runtime=1 ;;
+  *) external_runtime=0 ;;
+esac
 
 if [ -z "$log_to_file" ]; then
   if [ -n "${OPERATOR_UI_TEST_SCENARIO:-}" ]; then
@@ -65,7 +69,7 @@ case "$mode" in
     rm -rf "$repo_root/tmp/operator-ui-browser-file-backed"
     ;;
   auth-mock)
-    if [ "${OPERATOR_UI_RESET_POSTGRES:-0}" = "1" ]; then
+    if [ "$reset_postgres" = "1" ]; then
       make postgres-down
       make postgres-up
     fi
@@ -79,10 +83,12 @@ case "$mode" in
     export ARENA_AUTH_GITHUB_PROVIDER_OAUTH_BASE_URL="${ARENA_AUTH_GITHUB_PROVIDER_OAUTH_BASE_URL:-http://127.0.0.1:${auth_mock_port}}"
     export ARENA_AUTH_GITHUB_PROVIDER_API_BASE_URL="${ARENA_AUTH_GITHUB_PROVIDER_API_BASE_URL:-http://127.0.0.1:${auth_mock_port}}"
     export ARENA_AUTH_ALLOWED_RETURN_ORIGINS="${ARENA_AUTH_ALLOWED_RETURN_ORIGINS:-http://${frontend_host}:${frontend_port},http://127.0.0.1:${frontend_port},http://localhost:${frontend_port},http://127.0.0.1:5173,http://localhost:5173}"
-    make postgres-schema-apply
+    if [ "$external_runtime" = "0" ]; then
+      make postgres-schema-apply
+    fi
     ;;
   oidc-mock)
-    if [ "${OPERATOR_UI_RESET_POSTGRES:-0}" = "1" ]; then
+    if [ "$reset_postgres" = "1" ]; then
       make postgres-down
       make postgres-up
     fi
@@ -95,7 +101,9 @@ case "$mode" in
     export ARENA_AUTH_GITHUB_PROVIDER_OAUTH_BASE_URL="${ARENA_AUTH_GITHUB_PROVIDER_OAUTH_BASE_URL:-http://127.0.0.1:${auth_mock_port}}"
     export ARENA_AUTH_GITHUB_PROVIDER_API_BASE_URL="${ARENA_AUTH_GITHUB_PROVIDER_API_BASE_URL:-http://127.0.0.1:${auth_mock_port}}"
     export ARENA_AUTH_ALLOWED_RETURN_ORIGINS="${ARENA_AUTH_ALLOWED_RETURN_ORIGINS:-http://${frontend_host}:${frontend_port},http://127.0.0.1:${frontend_port},http://localhost:${frontend_port}}"
-    make postgres-schema-apply
+    if [ "$external_runtime" = "0" ]; then
+      make postgres-schema-apply
+    fi
     go run ./cmd/local-oidc-test-provider --listen-addr "127.0.0.1:${oidc_mock_port}" --issuer "http://127.0.0.1:${oidc_mock_port}" --postgres-dsn "$ARENA_SERVICE_POSTGRES_DSN" >"$artifact_dir/local-oidc-test-provider.log" 2>&1 &
     oidc_pid=$!
     trap 'kill "$oidc_pid" 2>/dev/null || true' EXIT INT TERM
@@ -117,12 +125,10 @@ case "$mode" in
     export ARENA_SERVICE_ARTIFACT_R2_S3_ENDPOINT="${ARENA_SERVICE_ARTIFACT_R2_S3_ENDPOINT:-http://127.0.0.1:8333}"
     export ARENA_SERVICE_ARTIFACT_R2_ACCESS_KEY_ID="${ARENA_SERVICE_ARTIFACT_R2_ACCESS_KEY_ID:-admin}"
     export ARENA_SERVICE_ARTIFACT_R2_SECRET_ACCESS_KEY="${ARENA_SERVICE_ARTIFACT_R2_SECRET_ACCESS_KEY:-secret}"
-    export SEAWEED_MANAGED="${SEAWEED_MANAGED:-compose}"
-    if [ "$SEAWEED_MANAGED" = "compose" ]; then
-      rm -rf "$repo_root/.local/seaweed"
+    if [ "$external_runtime" = "0" ]; then
+      make postgres-schema-apply
+      make seaweed-bootstrap
     fi
-    make postgres-schema-apply
-    make seaweed-bootstrap
     ;;
   local|real-local)
     if [ "$reset_postgres" = "1" ]; then

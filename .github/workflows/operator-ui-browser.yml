@@ -35,6 +35,9 @@ permissions:
 jobs:
   operator-ui-browser-file-backed:
     runs-on: ubuntu-latest
+    env:
+      AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
+      AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
     services:
       postgres:
         image: postgres:17
@@ -72,6 +75,9 @@ jobs:
       - name: Install operator UI dependencies
         run: pnpm install --frozen-lockfile
         working-directory: operator-ui
+
+      - name: Apply test database schema
+        run: make postgres-schema-apply
 
       - name: Verify browser runtime
         run: |
@@ -89,12 +95,9 @@ jobs:
         env:
           CI: "true"
           OPERATOR_UI_BROWSER_CHANNEL: chrome
-          OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP: "1"
           OPERATOR_UI_ARTIFACT_DIR: ./test-results/file-backed
           OPERATOR_UI_REPORT_DIR: ./playwright-report/file-backed
           OPERATOR_UI_BUNDLE_FIXTURE_DIR: ../.local/operator-ui-game-bundles
-          AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
-          AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
 
       - name: Upload file-backed browser artifacts
         if: failure()
@@ -108,6 +111,9 @@ jobs:
 
   operator-ui-browser-postgres:
     runs-on: ubuntu-latest
+    env:
+      AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
+      AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
     services:
       postgres:
         image: postgres:17
@@ -146,8 +152,13 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: operator-ui
 
-      - name: Start SeaweedFS harness
-        run: make seaweed-up
+      - name: Prepare SeaweedFS harness and artifact bucket
+        run: |
+          make seaweed-up
+          SEAWEED_MANAGED=external make seaweed-bootstrap
+
+      - name: Apply test database schema
+        run: make postgres-schema-apply
 
       - name: Verify browser runtime
         run: |
@@ -164,13 +175,9 @@ jobs:
         working-directory: operator-ui
         env:
           CI: "true"
-          AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
-          AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
           OPERATOR_UI_BROWSER_CHANNEL: chrome
-          OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP: "1"
           OPERATOR_UI_ARTIFACT_DIR: ./test-results/postgres
           OPERATOR_UI_REPORT_DIR: ./playwright-report/postgres
-          SEAWEED_MANAGED: external
           OPERATOR_UI_BUNDLE_FIXTURE_DIR: ../.local/operator-ui-game-bundles
 
       - name: Upload Postgres browser artifacts
@@ -185,6 +192,9 @@ jobs:
 
   operator-ui-browser-local-oidc:
     runs-on: ubuntu-latest
+    env:
+      AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
+      AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
     services:
       postgres:
         image: postgres:17
@@ -219,6 +229,10 @@ jobs:
       - name: Install operator UI dependencies
         run: pnpm install --frozen-lockfile
         working-directory: operator-ui
+
+      - name: Apply test database schema
+        run: make postgres-schema-apply
+
       - name: Verify browser runtime
         run: |
           pnpm exec playwright --version
@@ -229,10 +243,7 @@ jobs:
         working-directory: operator-ui
         env:
           CI: "true"
-          AI_ARENA_PG_TEST_DSN: postgres://arena:arena@127.0.0.1:5432/arena_service?sslmode=disable
-          AI_ARENA_PG_ATLAS_DEV_DSN: postgres://arena:arena@127.0.0.1:5432/postgres?sslmode=disable
           OPERATOR_UI_BROWSER_CHANNEL: chrome
-          OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP: "1"
           OPERATOR_UI_ARTIFACT_DIR: ./test-results/local-oidc
           OPERATOR_UI_REPORT_DIR: ./playwright-report/local-oidc
       - name: Upload local OIDC browser artifacts
