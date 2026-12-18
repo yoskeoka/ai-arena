@@ -119,7 +119,11 @@ func (i *LocalRunnerInvoker) loadPlayersAndSessions(ctx context.Context, submiss
 	players := make([]game.Player, 0, len(submission.Players))
 	sessions := make(map[string]match.PlayerSession, len(submission.Players))
 	for _, submitted := range submission.Players {
-		if submitted.ArtifactID != "" && i.bundles != nil {
+		if submitted.ArtifactID != "" {
+			if i.bundles == nil {
+				closeSessions(sessions)
+				return nil, nil, fmt.Errorf("service: %s artifact bundle store is not configured", submitted.PlayerID)
+			}
 			bundleBytes, err := i.bundles.Read(ctx, submitted.ArtifactID)
 			if err != nil {
 				closeSessions(sessions)
@@ -149,7 +153,7 @@ func (i *LocalRunnerInvoker) loadPlayersAndSessions(ctx context.Context, submiss
 				MemoryLimitPages: bundle.Manifest.Runtime.MemoryLimitPages,
 				StderrLimitBytes: i.stderrLimitBytes,
 			}
-			adapter, err := runtime.Start(ctx, cfg)
+			adapter, err := startMaterializedWASM(ctx, cfg)
 			if err != nil {
 				_ = os.RemoveAll(dir)
 				closeSessions(sessions)
@@ -159,20 +163,7 @@ func (i *LocalRunnerInvoker) loadPlayersAndSessions(ctx context.Context, submiss
 			sessions[submitted.PlayerID] = &materializedPlayerSession{PlayerSession: session.New(adapter), dir: dir}
 			continue
 		}
-		entryPath, err := resolveLocalArtifactRef(i.baseDir, submitted.ArtifactRef)
-		if err != nil {
-			closeSessions(sessions)
-			return nil, nil, fmt.Errorf("service: %s artifact_ref invalid: %w", submitted.PlayerID, err)
-		}
-		loaded, err := catalog.LoadEntry(meta, entryPath)
-		if err != nil {
-			closeSessions(sessions)
-			return nil, nil, fmt.Errorf("service: %s runtime load failed: %w", submitted.PlayerID, err)
-		}
-		cfg := loaded.Runtime
-		cfg.Dir = i.baseDir
-		cfg.StderrLimitBytes = i.stderrLimitBytes
-		adapter, err := runtime.Start(ctx, cfg)
+		loaded, adapter, err := i.startLocalPlayer(ctx, meta, submitted.ArtifactRef)
 		if err != nil {
 			closeSessions(sessions)
 			return nil, nil, fmt.Errorf("service: %s runtime start failed: %w", submitted.PlayerID, err)
@@ -184,6 +175,40 @@ func (i *LocalRunnerInvoker) loadPlayersAndSessions(ctx context.Context, submiss
 		sessions[submitted.PlayerID] = session.New(adapter)
 	}
 	return players, sessions, nil
+}
+
+func startMaterializedWASM(ctx context.Context, cfg runtime.Config) (*runtime.Adapter, error) {
+	root, err := openArtifactRoot(cfg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	cfg.ModulePath, err = artifactRelativePath(root.Name(), cfg.ModulePath)
+	if err != nil {
+		return nil, err
+	}
+	return runtime.StartInRoot(ctx, cfg, root)
+}
+
+func (i *LocalRunnerInvoker) startLocalPlayer(ctx context.Context, meta catalog.GameMetadata, artifactRef string) (catalog.LoadedEntry, *runtime.Adapter, error) {
+	root, err := openArtifactRoot(i.baseDir)
+	if err != nil {
+		return catalog.LoadedEntry{}, nil, err
+	}
+	defer root.Close()
+	loaded, err := loadRegisteredArtifact(root, meta, artifactRef)
+	if err != nil {
+		return catalog.LoadedEntry{}, nil, err
+	}
+	cfg := loaded.Runtime
+	cfg.Dir = root.Name()
+	cfg.StderrLimitBytes = i.stderrLimitBytes
+	if cfg.Kind == runtime.KindWASMWASI {
+		adapter, err := runtime.StartInRoot(ctx, cfg, root)
+		return loaded, adapter, err
+	}
+	adapter, err := runtime.Start(ctx, cfg)
+	return loaded, adapter, err
 }
 
 type materializedPlayerSession struct {

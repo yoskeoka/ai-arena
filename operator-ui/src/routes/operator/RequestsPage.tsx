@@ -25,7 +25,7 @@ export function RequestsPage({ baseUrl }: RequestsPageProps) {
     setListState((current) => (current === "ready" ? current : "loading"));
     try {
       const response = await client.listMatchRequests();
-      setItems(response);
+      setItems(response.filter((item) => item.lifecycleState !== "completed" || !item.officialRunId));
       setListState("ready");
       setListError(undefined);
     } catch (error) {
@@ -88,7 +88,7 @@ export function RequestsPage({ baseUrl }: RequestsPageProps) {
         status={listState}
         error={listError}
         hint={hintFor(listError)}
-        testId="operator-panel-requests"
+        testId="operator-panel-accepted-requests"
       >
         {items.length === 0 ? (
           <p className="text-sm text-black/60">No accepted requests yet.</p>

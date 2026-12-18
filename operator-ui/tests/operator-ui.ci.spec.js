@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { stagingVerificationOrigins, startStagingBrowserProxy, verifyStagingBackend } from "../../tools/dev/staging-verification.cjs";
 
 if (process.env.OPERATOR_UI_TEST_SCENARIO === "remote" && !process.env.OPERATOR_UI_BACKEND_BASE_URL) {
   throw new Error("OPERATOR_UI_BACKEND_BASE_URL is required when OPERATOR_UI_TEST_SCENARIO=remote");
@@ -47,31 +48,44 @@ const bundleFamilies = [
 
 test.setTimeout(240_000);
 
-test("remote read-only smoke verifies version, anonymous session, and operator login redirect", async ({ page, request }) => {
+test("remote read-only smoke verifies version, anonymous session, and operator login redirect", async ({ browser, baseURL }, testInfo) => {
   test.skip(process.env.OPERATOR_UI_TEST_SCENARIO !== "remote", "remote-only scenario");
-  if (!expectedVersionSHA) {
-    throw new Error("OPERATOR_UI_EXPECT_VERSION_SHA is required when OPERATOR_UI_TEST_SCENARIO=remote");
+  const { frontend, backend } = stagingVerificationOrigins(baseURL, backendBaseURL);
+  const { health, session } = await verifyStagingBackend(backend, expectedVersionSHA);
+  expect(health).toEqual({ api: "OK", worker: "OK" });
+  expect(session).toEqual({ auth_mode: "enabled", authenticated: false });
+
+  const proxy = await startStagingBrowserProxy();
+  try {
+    const context = await browser.newContext({
+      baseURL: frontend,
+      proxy: { server: proxy.server, bypass: "<-loopback>" },
+      serviceWorkers: "block",
+    });
+    const page = await context.newPage();
+    if (captureArtifacts) {
+      await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    }
+    try {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+      await page.goto("/operator");
+      await expect(page).toHaveURL((url) => url.origin === frontend && url.pathname === "/login" && url.searchParams.has("return_to"));
+      await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+      await expect(page.getByText("Session check failed")).toHaveCount(0);
+      await expect(page.getByText("Auth Error")).toHaveCount(0);
+    } catch (error) {
+      await testInfo.attach("remote-smoke-screenshot", { body: await page.screenshot(), contentType: "image/png" });
+      throw error;
+    } finally {
+      if (captureArtifacts) {
+        await context.tracing.stop({ path: testInfo.outputPath("trace.zip") });
+      }
+      await context.close();
+    }
+  } finally {
+    await proxy.close();
   }
-
-  const version = await request.get(`${backendBaseURL}/version`);
-  expect(version.status()).toBe(200);
-  expect(await version.json()).toEqual({ version_sha: expectedVersionSHA });
-
-  const health = await request.get(`${backendBaseURL}/healthz`);
-  expect(health.status()).toBe(200);
-  expect(await health.json()).toEqual({ api: "OK", worker: "OK" });
-
-  const session = await request.get(`${backendBaseURL}/auth/session`);
-  expect(session.status()).toBe(200);
-  expect(await session.json()).toEqual({ auth_mode: "enabled", authenticated: false });
-
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
-  await page.goto("/operator");
-  await expect(page).toHaveURL(/\/login\?return_to=/);
-  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
-  await expect(page.getByText("Session check failed")).toHaveCount(0);
-  await expect(page.getByText("Auth Error")).toHaveCount(0);
 });
 
 test("auth-enabled signup lane bootstraps a signup-only GitHub user via invite", async ({ page }) => {
@@ -116,6 +130,28 @@ test("auth-enabled signup lane bootstraps a signup-only GitHub user via invite",
   await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
 });
 
+test("GitHub login preserves an operator deep link and bounds authenticated return targets", async ({ page, baseURL }) => {
+  test.skip(!authEnabled || localOIDCEnabled, "GitHub auth-only scenario");
+  const deepLink = "/operator/rankings?source=login";
+  await page.goto(deepLink);
+  await page.getByRole("link", { name: "Continue with GitHub" }).click();
+  await page.getByLabel("User ID").fill(authMockUserID);
+  await page.getByRole("button", { name: "Login" }).click();
+  await expect(page).toHaveURL(new URL(deepLink, baseURL).href);
+  expect(await page.context().cookies()).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "arena_session", secure: true, httpOnly: true })]),
+  );
+
+  for (const returnTo of ["https://example.invalid/operator", "data:text/plain,fixture", "http://[", "/operator/runs/%xx", "/login"]) {
+    await page.goto(`/login?${new URLSearchParams({ return_to: returnTo })}`);
+    await expect(page).toHaveURL(new URL("/operator", baseURL).href);
+  }
+  await page.goto(`/login?${new URLSearchParams({ return_to: deepLink })}`);
+  await expect(page).toHaveURL(new URL(deepLink, baseURL).href);
+  await page.getByRole("button", { name: "Logout" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
+});
+
 test("local OIDC lane signs in a second fixed tester account", async ({ page }) => {
   test.skip(!localOIDCEnabled, "local OIDC-only scenario");
   await page.goto("/");
@@ -126,6 +162,9 @@ test("local OIDC lane signs in a second fixed tester account", async ({ page }) 
   await page.getByRole("button", { name: "Login" }).click();
   await expect(page).toHaveURL(/\/($|operator$)/);
   await expect(page.getByText("Signed in as @tester02")).toBeVisible();
+  expect(await page.context().cookies()).toEqual(
+    expect.arrayContaining([expect.objectContaining({ name: "arena_session", secure: true, httpOnly: true })]),
+  );
 });
 
 test("service-backed operator UI browser lane covers registration, request execution, ranking correction, and artifact access", async ({
@@ -243,7 +282,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   const gameArtifactID = await page.getByTestId("admitted-artifact-id").textContent();
   expect(gameArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
   await page.getByLabel("Ruleset Version").selectOption(family.rulesetVersion);
-  await page.getByRole("button", { name: "Activate game" }).click();
+  await submitAndExpectCreated(page, "Activate game", "/api/v1/game-registrations");
   await expect(page.getByTestId(`game-row-${registrationID}`)).toContainText(gameArtifactID);
 
   await page.getByTestId("operator-nav-submissions").click();
@@ -254,7 +293,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   await expect(page.getByTestId("ai-bundle-admission")).toBeVisible({ timeout: 30_000 });
   const alphaArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(alphaArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   const bots = await waitForRecord(api, async () => {
     const items = await listItems(api, `${backendBaseURL}/api/v1/bots?scope_id=${encodeURIComponent(registrationID)}`);
     return items.length === 1 ? items : null;
@@ -268,7 +307,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   const revisionArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(revisionArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
   expect(revisionArtifactID).not.toBe(alphaArtifactID);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   await expect(page.getByTestId("ai-bundle-admission")).toHaveCount(0);
 
   await page.getByLabel("Existing bot ID").fill("");
@@ -278,7 +317,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   await expect(page.getByTestId("ai-bundle-admission")).toBeVisible({ timeout: 30_000 });
   const betaArtifactID = await page.getByTestId("admitted-ai-artifact-id").textContent();
   expect(betaArtifactID).toMatch(/^sha256:[0-9a-f]{64}$/);
-  await page.getByRole("button", { name: "Save bot revision" }).click();
+  await submitAndExpectCreated(page, "Save bot revision", "/api/v1/bots");
   const activeBots = await waitForRecord(api, async () => {
     const items = await listItems(api, `${backendBaseURL}/api/v1/bots?scope_id=${encodeURIComponent(registrationID)}`);
     return items.length === 2 ? items : null;
@@ -333,6 +372,7 @@ async function runBundleAdmissionFlow(page, api, family) {
   }
 
   await page.getByTestId("operator-nav-requests").click();
+  await expect(page.getByTestId("operator-panel-accepted-requests")).toContainText("ready");
   await expect(page.getByTestId(`request-row-${createdRequest.request_id}`)).toHaveCount(0);
 
   await waitForRecord(api, async () => {
@@ -356,6 +396,14 @@ async function runBundleAdmissionFlow(page, api, family) {
   );
 
   return { matchID: createdRequest.match_id, runID: rerunRun.run_id };
+}
+
+async function submitAndExpectCreated(page, button, pathname) {
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === pathname && response.request().method() === "POST"),
+    page.getByRole("button", { name: button }).click(),
+  ]);
+  expect(response.status(), await response.text()).toBe(201);
 }
 
 async function waitForRequest(api, registrationID) {

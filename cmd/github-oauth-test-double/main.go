@@ -9,8 +9,10 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,15 +22,20 @@ import (
 func main() {
 	listenAddr := flag.String("listen-addr", "127.0.0.1:10001", "listen address")
 	postgresDSN := flag.String("postgres-dsn", "", "optional PostgreSQL DSN for seeding canonical auth test users")
+	callbackURL := flag.String("callback-url", "", "registered loopback GitHub callback URL")
 	flag.Parse()
 
 	logger := log.New(os.Stdout, "github-oauth-test-double: ", log.LstdFlags)
+	callback, err := parseCallbackURL(*callbackURL)
+	if err != nil {
+		logger.Fatal(err)
+	}
 	if err := authtest.SeedGitHubOAuthTestUsersFromEnv(context.Background(), *postgresDSN, time.Now().UTC()); err != nil {
 		logger.Fatal(err)
 	}
 	server := &http.Server{
 		Addr:              strings.TrimSpace(*listenAddr),
-		Handler:           newHandler(),
+		Handler:           newHandler(callback),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	logger.Printf("listening on %s", server.Addr)
@@ -37,11 +44,13 @@ func main() {
 	}
 }
 
-func newHandler() http.Handler {
+func newHandler(callback url.URL) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handleHealthz)
 	mux.HandleFunc("GET /authorize", handleAuthorizeForm)
-	mux.HandleFunc("POST /authorize", handleAuthorizeSubmit)
+	mux.HandleFunc("POST /authorize", func(w http.ResponseWriter, r *http.Request) {
+		handleAuthorizeSubmit(w, r, callback)
+	})
 	mux.HandleFunc("POST /token", handleAccessToken)
 	mux.HandleFunc("POST /access_token", handleAccessToken)
 	mux.HandleFunc("GET /user", handleUser)
@@ -95,7 +104,7 @@ func handleAuthorizeForm(w http.ResponseWriter, r *http.Request) {
 </html>`, clientID, state, redirectURI, selectedValue, hints.String())
 }
 
-func handleAuthorizeSubmit(w http.ResponseWriter, r *http.Request) {
+func handleAuthorizeSubmit(w http.ResponseWriter, r *http.Request, redirect url.URL) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
@@ -105,17 +114,14 @@ func handleAuthorizeSubmit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown user_id", http.StatusBadRequest)
 		return
 	}
-	redirectURI := strings.TrimSpace(r.FormValue("redirect_uri"))
-	redirect, err := validateRedirectURI(redirectURI)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	if r.FormValue("redirect_uri") != redirect.String() {
+		http.Error(w, "redirect_uri does not match the registered callback", http.StatusBadRequest)
 		return
 	}
 	query := redirect.Query()
 	query.Set("code", codeForUser(user.UserID))
 	query.Set("state", strings.TrimSpace(r.FormValue("state")))
 	redirect.RawQuery = query.Encode()
-	// #nosec G710 -- validateRedirectURI restricts redirects to the local GitHub callback path on localhost/127.0.0.1.
 	http.Redirect(w, r, redirect.String(), http.StatusFound)
 }
 
@@ -163,22 +169,22 @@ func handleUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func validateRedirectURI(raw string) (*url.URL, error) {
-	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return nil, fmt.Errorf("redirect_uri is invalid")
+func parseCallbackURL(raw string) (url.URL, error) {
+	const callbackPath = "/auth/github/callback"
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.String() != "http://"+u.Host+callbackPath {
+		return url.URL{}, fmt.Errorf("expected a loopback HTTP GitHub callback URL")
 	}
-	if parsed.Fragment != "" {
-		return nil, fmt.Errorf("redirect_uri is invalid")
+	host := u.Hostname()
+	ip, ipErr := netip.ParseAddr(host)
+	if host != "localhost" && (ipErr != nil || !ip.IsLoopback()) {
+		return url.URL{}, fmt.Errorf("expected a loopback callback host")
 	}
-	if parsed.Path != "/auth/github/callback" {
-		return nil, fmt.Errorf("redirect_uri path is not allowed")
+	port, err := strconv.ParseUint(u.Port(), 10, 16)
+	if err != nil || port == 0 {
+		return url.URL{}, fmt.Errorf("expected an explicit callback port")
 	}
-	host := parsed.Hostname()
-	if host != "localhost" && host != "127.0.0.1" {
-		return nil, fmt.Errorf("redirect_uri host is not allowed")
-	}
-	return parsed, nil
+	return *u, nil
 }
 
 func codeForUser(userID string) string {

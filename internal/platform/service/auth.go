@@ -11,8 +11,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -53,6 +56,7 @@ type AuthConfig struct {
 	SessionTTL           time.Duration
 	CookieSigningSecret  string
 	LocalOIDC            OAuthIdentityProvider
+	LoopbackHTTPOrigin   string
 }
 
 // AuthStore persists account identities, sessions, and signup invites.
@@ -115,6 +119,7 @@ type AuthService struct {
 	allowedReturnOrigins map[string]struct{}
 	sessionTTL           time.Duration
 	cookieSigningSecret  []byte
+	loopbackHTTPPort     string
 	now                  func() time.Time
 }
 
@@ -162,6 +167,19 @@ func NewAuthService(cfg AuthConfig, store AuthStore, github OAuthIdentityProvide
 		}
 		allowed[trimmed] = struct{}{}
 	}
+	var loopbackPort string
+	if cfg.LoopbackHTTPOrigin != "" {
+		var err error
+		loopbackPort, err = loopbackHTTPPort(cfg.LoopbackHTTPOrigin)
+		if err != nil {
+			return nil, fmt.Errorf("service: invalid loopback HTTP backend origin: %w", err)
+		}
+		for origin := range allowed {
+			if _, err := loopbackHTTPPort(origin); err != nil {
+				return nil, fmt.Errorf("service: loopback HTTP cookies require loopback return origins: %w", err)
+			}
+		}
+	}
 	return &AuthService{
 		store:                store,
 		github:               github,
@@ -169,8 +187,41 @@ func NewAuthService(cfg AuthConfig, store AuthStore, github OAuthIdentityProvide
 		allowedReturnOrigins: allowed,
 		sessionTTL:           cfg.SessionTTL,
 		cookieSigningSecret:  []byte(signingSecret),
+		loopbackHTTPPort:     loopbackPort,
 		now:                  time.Now,
 	}, nil
+}
+
+// ValidateListenAddress requires a loopback listener when local HTTP cookies are enabled.
+func (a *AuthService) ValidateListenAddress(address string) error {
+	if a == nil || a.loopbackHTTPPort == "" {
+		return nil
+	}
+	host, port, err := net.SplitHostPort(address)
+	ip, ipErr := netip.ParseAddr(host)
+	if err != nil || ipErr != nil || !ip.IsLoopback() || port != a.loopbackHTTPPort {
+		return fmt.Errorf("service: loopback HTTP cookies require a loopback listener on port %s", a.loopbackHTTPPort)
+	}
+	return nil
+}
+
+func loopbackHTTPPort(origin string) (string, error) {
+	u, err := url.Parse(origin)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Host == "" || u.String() != "http://"+u.Host {
+		return "", fmt.Errorf("expected a loopback HTTP origin")
+	}
+	ip, ipErr := netip.ParseAddr(u.Hostname())
+	if u.Hostname() != "localhost" && (ipErr != nil || !ip.IsLoopback()) {
+		return "", fmt.Errorf("expected a loopback HTTP host")
+	}
+	if u.Port() == "" {
+		return "80", nil
+	}
+	port, err := strconv.ParseUint(u.Port(), 10, 16)
+	if err != nil || port == 0 {
+		return "", fmt.Errorf("expected a valid loopback HTTP port")
+	}
+	return strconv.FormatUint(port, 10), nil
 }
 
 // SessionStatus returns the current session principal when the browser is authenticated.
@@ -467,16 +518,7 @@ func signupInviteURL(inviteToken string) string {
 }
 
 func (a *AuthService) setSessionCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
-	// #nosec G124 -- localhost manual auth verification requires non-Secure cookies on plain HTTP; HTTPS requests still receive Secure cookies.
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   isHTTPSRequest(r),
-		SameSite: sessionCookieSameSite(r),
-		MaxAge:   int(ttl.Seconds()),
-	})
+	a.writeAuthCookie(w, r, sessionCookieName, token, int(ttl.Seconds()))
 }
 
 func (a *AuthService) setSignedCookie(w http.ResponseWriter, r *http.Request, name string, payload any, ttl time.Duration) error {
@@ -490,16 +532,7 @@ func (a *AuthService) setSignedCookie(w http.ResponseWriter, r *http.Request, na
 		return err
 	}
 	value := encoded + "." + hex.EncodeToString(mac.Sum(nil))
-	// #nosec G124 -- the pending OAuth cookie must remain usable on localhost HTTP during manual development; production HTTPS still receives Secure cookies.
-	http.SetCookie(w, &http.Cookie{
-		Name:     name,
-		Value:    value,
-		Path:     "/",
-		HttpOnly: true,
-		Secure:   isHTTPSRequest(r),
-		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int(ttl.Seconds()),
-	})
+	a.writeAuthCookie(w, r, name, value, int(ttl.Seconds()))
 	return nil
 }
 
@@ -528,16 +561,29 @@ func (a *AuthService) decodeSignedValue(raw string, dest any) error {
 }
 
 func (a *AuthService) clearCookie(w http.ResponseWriter, r *http.Request, name string) {
-	// #nosec G124 -- cookie clearing must match the same localhost HTTP attributes used when issuing local development cookies.
-	http.SetCookie(w, &http.Cookie{
+	a.writeAuthCookie(w, r, name, "", -1)
+}
+
+func (a *AuthService) writeAuthCookie(w http.ResponseWriter, r *http.Request, name, value string, maxAge int) {
+	cookie := &http.Cookie{
 		Name:     name,
-		Value:    "",
+		Value:    value,
 		Path:     "/",
 		HttpOnly: true,
-		Secure:   isHTTPSRequest(r),
-		SameSite: sessionCookieSameSite(r),
-		MaxAge:   -1,
-	})
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   maxAge,
+	}
+	if name == sessionCookieName {
+		cookie.SameSite = http.SameSiteNoneMode
+	}
+	if a.loopbackHTTPPort != "" && r.TLS == nil {
+		port, err := loopbackHTTPPort("http://" + r.Host)
+		if err == nil && port == a.loopbackHTTPPort {
+			cookie.SameSite = http.SameSiteLaxMode
+		}
+	}
+	http.SetCookie(w, cookie)
 }
 
 func callbackURLForProvider(r *http.Request, provider string) string {
@@ -563,13 +609,6 @@ func isHTTPSRequest(r *http.Request) bool {
 		return true
 	}
 	return strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-}
-
-func sessionCookieSameSite(r *http.Request) http.SameSite {
-	if isHTTPSRequest(r) {
-		return http.SameSiteNoneMode
-	}
-	return http.SameSiteLaxMode
 }
 
 func randomToken(numBytes int) (string, error) {

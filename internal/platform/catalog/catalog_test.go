@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/yoskeoka/ai-arena/internal/platform/runtime"
@@ -88,5 +90,30 @@ func TestResolveRuntimeRejectsInvalidManifest(t *testing.T) {
 		Kind: runtime.Kind("custom"),
 	}); !errors.Is(err, ErrInvalidMetadata) {
 		t.Fatalf("expected ErrInvalidMetadata for unsupported kind, got %v", err)
+	}
+}
+
+func TestLoadEntryInRootPreservesFallbackAndRejectsExternalSidecar(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	meta := GameMetadata{GameID: "janken", GameVersion: "2.1.0", RulesetVersion: "regular"}
+	entry := filepath.Join(dir, "bot")
+	got, err := LoadEntryInRoot(meta, root, "bot")
+	if err != nil || got.AIID != "bot" || len(got.Runtime.Command) != 1 || got.Runtime.Command[0] != entry {
+		t.Fatalf("rooted fallback = %+v, %v", got, err)
+	}
+	outside := filepath.Join(t.TempDir(), "bot.arena.json")
+	if err := os.WriteFile(outside, []byte(`{"ai_id":"external"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, entry+".arena.json"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadEntryInRoot(meta, root, "bot"); err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("external sidecar should produce a boundary error: %v", err)
 	}
 }

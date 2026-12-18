@@ -222,7 +222,7 @@ render-build:
 	$(GO_ENV) $(GO) build -tags netgo -ldflags '-s -w -X main.Version=$(BUILD_VERSION_SHA)' -o app ./cmd/arena-service
 
 render-start:
-	./app serve --listen-addr "0.0.0.0:$${PORT:-10000}"
+	./app serve --listen-addr "$${ARENA_SERVICE_LISTEN_HOST:-0.0.0.0}:$${PORT:-10000}"
 
 start-backend-local:
 	@OPERATOR_UI_BACKEND_MODE=local OPERATOR_UI_LOG_TO_FILE=0 \

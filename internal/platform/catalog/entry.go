@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,11 +18,26 @@ type LoadedEntry struct {
 
 // LoadEntry resolves one AI entry path plus optional sidecar manifest.
 func LoadEntry(matchMeta GameMetadata, entryPath string) (LoadedEntry, error) {
-	sidecarPath := entryPath + ".arena.json"
-	if _, err := os.Stat(sidecarPath); err == nil {
+	return loadSidecar(matchMeta, entryPath, entryPath+".arena.json", os.ReadFile)
+}
+
+// LoadEntryInRoot applies the same sidecar contract to an entry relative to a trusted root.
+func LoadEntryInRoot(matchMeta GameMetadata, root *os.Root, entryPath string) (LoadedEntry, error) {
+	if !filepath.IsLocal(entryPath) || entryPath == "." {
+		return LoadedEntry{}, fmt.Errorf("entry path must name a file within the artifact root")
+	}
+	if _, err := root.Stat(entryPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return LoadedEntry{}, err
+	}
+	return loadSidecar(matchMeta, filepath.Join(root.Name(), entryPath), entryPath+".arena.json", root.ReadFile)
+}
+
+func loadSidecar(matchMeta GameMetadata, entryPath, sidecarPath string, readFile func(string) ([]byte, error)) (LoadedEntry, error) {
+	data, err := readFile(sidecarPath)
+	if err == nil {
 		var manifest SidecarManifest
-		if err := readJSON(sidecarPath, &manifest); err != nil {
-			return LoadedEntry{}, err
+		if err := json.Unmarshal(data, &manifest); err != nil {
+			return LoadedEntry{}, fmt.Errorf("decode %s: %w", sidecarPath, err)
 		}
 		aiMeta := GameMetadata{
 			GameID:         manifest.Protocol.GameID,
@@ -39,7 +55,8 @@ func LoadEntry(matchMeta GameMetadata, entryPath string) (LoadedEntry, error) {
 			return LoadedEntry{}, fmt.Errorf("%s runtime invalid: %w", filepath.Base(entryPath), err)
 		}
 		return LoadedEntry{Runtime: runtimeCfg, AIID: manifest.AIID}, nil
-	} else if err != nil && !os.IsNotExist(err) {
+	}
+	if !errors.Is(err, os.ErrNotExist) {
 		return LoadedEntry{}, err
 	}
 
@@ -47,16 +64,4 @@ func LoadEntry(matchMeta GameMetadata, entryPath string) (LoadedEntry, error) {
 		return LoadedEntry{}, err
 	}
 	return LoadedEntry{Runtime: FallbackRuntime(entryPath), AIID: filepath.Base(entryPath)}, nil
-}
-
-func readJSON(path string, dest any) error {
-	// #nosec G304 -- callers explicitly choose local entry and manifest paths during validation.
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(data, dest); err != nil {
-		return fmt.Errorf("decode %s: %w", path, err)
-	}
-	return nil
 }

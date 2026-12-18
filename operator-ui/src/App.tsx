@@ -21,7 +21,7 @@ export default function App() {
   if (isLoginPathname(location.pathname)) {
     return (
       <AppShell>
-        <LoginPage onAuthenticatedReturn={navigateTo} />
+        <LoginPage />
       </AppShell>
     );
   }

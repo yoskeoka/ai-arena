@@ -349,3 +349,68 @@ func seedCompletedRecord(t *testing.T, queue *InMemoryQueueStore, submission Mat
 		t.Fatalf("queue.Update(completed) error = %v", err)
 	}
 }
+
+func TestLocalRankingStoreRejectsDotSegmentsAndExternalSymlinks(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	store, err := NewLocalRankingSnapshotStore(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope := RankingScope{GameID: "echo", GameVersion: "v1", RulesetVersion: "regular"}
+	if _, _, err := store.Get(ctx, scope); !errors.Is(err, ErrRankingSnapshotNotFound) {
+		t.Fatalf("missing snapshot: %v", err)
+	}
+	locator, err := store.Put(ctx, RankingSnapshot{Scope: scope})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, path, err := store.Get(ctx, scope); err != nil || got.Scope != scope || locator != path {
+		t.Fatalf("snapshot = %+v, %s, %v", got, path, err)
+	}
+
+	external := filepath.Join(t.TempDir(), "snapshot.json")
+	data, err := os.ReadFile(locator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(external, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(locator); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(external, locator); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []RankingScope{
+		scope,
+		{GameID: ".", GameVersion: "v1", RulesetVersion: "regular"},
+		{GameID: "echo", GameVersion: "..", RulesetVersion: "regular"},
+		{GameID: "echo", GameVersion: "v1", RulesetVersion: "."},
+	} {
+		if _, _, err := store.Get(ctx, invalid); err == nil || errors.Is(err, ErrRankingSnapshotNotFound) {
+			t.Errorf("read should reject scope %+v: %v", invalid, err)
+		}
+		if _, err := store.Put(ctx, RankingSnapshot{Scope: invalid, CompletedMatches: 1}); err == nil {
+			t.Errorf("write accepted scope %+v", invalid)
+		}
+	}
+	if got, err := os.ReadFile(external); err != nil || string(got) != string(data) {
+		t.Fatalf("external snapshot changed: %q, %v", got, err)
+	}
+
+	rankingRoot := filepath.Join(base, localRankingDirectory)
+	if err := os.Rename(rankingRoot, filepath.Join(filepath.Dir(rankingRoot), "other")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other", rankingRoot); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Get(ctx, scope); err == nil || errors.Is(err, ErrRankingSnapshotNotFound) {
+		t.Errorf("read through a replaced ranking directory: %v", err)
+	}
+	if _, err := store.Put(ctx, RankingSnapshot{Scope: scope}); err == nil {
+		t.Fatal("write accepted a replacement ranking directory")
+	}
+}

@@ -282,8 +282,17 @@ func (s *LocalRankingSnapshotStore) Get(_ context.Context, scope RankingScope) (
 	if err := validateRankingScope(scope); err != nil {
 		return RankingSnapshot{}, "", err
 	}
-	locator := s.locator(scope)
-	data, err := os.ReadFile(filepath.Clean(locator))
+	relative := rankingSnapshotPath(scope)
+	locator := filepath.Join(s.baseDir, localRankingDirectory, relative)
+	root, err := s.openRoot(false)
+	if errors.Is(err, os.ErrNotExist) {
+		return RankingSnapshot{}, "", ErrRankingSnapshotNotFound
+	}
+	if err != nil {
+		return RankingSnapshot{}, "", err
+	}
+	defer root.Close()
+	data, err := root.ReadFile(relative)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return RankingSnapshot{}, "", ErrRankingSnapshotNotFound
@@ -303,27 +312,82 @@ func (s *LocalRankingSnapshotStore) Put(_ context.Context, snapshot RankingSnaps
 	if err := validateRankingScope(snapshot.Scope); err != nil {
 		return "", err
 	}
-	locator := s.locator(snapshot.Scope)
-	// #nosec G703 -- locator is derived from validated scope fields via escapeRankingPathSegment under baseDir.
-	if err := os.MkdirAll(filepath.Dir(locator), 0o750); err != nil {
-		return "", fmt.Errorf("service: create ranking snapshot dir %s: %w", filepath.Dir(locator), err)
-	}
 	data, err := encodeRankingSnapshot(snapshot)
 	if err != nil {
 		return "", err
 	}
-	// #nosec G703 -- locator is derived from validated scope fields via escapeRankingPathSegment under baseDir.
-	if err := os.WriteFile(locator, data, 0o600); err != nil {
-		return "", fmt.Errorf("service: write ranking snapshot %s: %w", locator, err)
+	root, err := s.openRoot(true)
+	if err != nil {
+		return "", err
 	}
-	return locator, nil
+	defer root.Close()
+	relative := rankingSnapshotPath(snapshot.Scope)
+	if err := root.MkdirAll(filepath.Dir(relative), 0o750); err != nil {
+		return "", fmt.Errorf("service: create ranking snapshot directory: %w", err)
+	}
+	if err := root.WriteFile(relative, data, 0o600); err != nil {
+		return "", fmt.Errorf("service: write ranking snapshot: %w", err)
+	}
+	return filepath.Join(s.baseDir, localRankingDirectory, relative), nil
 }
 
-func (s *LocalRankingSnapshotStore) locator(scope RankingScope) string {
+const (
+	localServiceDirectory = ".arena-service"
+	localRankingDirectory = localServiceDirectory + "/rankings"
+)
+
+func (s *LocalRankingSnapshotStore) openRoot(create bool) (*os.Root, error) {
+	if create {
+		// #nosec G703 -- The base directory is selected at startup. Snapshot scope paths are confined to the ranking root.
+		if err := os.MkdirAll(s.baseDir, 0o750); err != nil {
+			return nil, err
+		}
+	}
+	root, err := os.OpenRoot(s.baseDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range []string{localServiceDirectory, "rankings"} {
+		child, err := openRankingDirectory(root, name, create)
+		_ = root.Close()
+		if err != nil {
+			return nil, err
+		}
+		root = child
+	}
+	return root, nil
+}
+
+func openRankingDirectory(parent *os.Root, name string, create bool) (*os.Root, error) {
+	if create {
+		if err := parent.Mkdir(name, 0o750); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
+	expected, err := parent.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !expected.IsDir() {
+		return nil, fmt.Errorf("service: ranking storage requires a directory at %s", name)
+	}
+	child, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := child.Stat(".")
+	if err == nil && os.SameFile(expected, actual) {
+		return child, nil
+	}
+	_ = child.Close()
+	if err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("service: ranking directory changed while opening %s", name)
+}
+
+func rankingSnapshotPath(scope RankingScope) string {
 	return filepath.Join(
-		s.baseDir,
-		".arena-service",
-		"rankings",
 		escapeRankingPathSegment(scope.GameID),
 		escapeRankingPathSegment(scope.GameVersion),
 		escapeRankingPathSegment(scope.RulesetVersion),
@@ -517,6 +581,11 @@ func validateRankingScope(scope RankingScope) error {
 	}
 	if scope.RulesetVersion == "" {
 		return fmt.Errorf("service: ruleset_version is required")
+	}
+	for _, segment := range []string{scope.GameID, scope.GameVersion, scope.RulesetVersion} {
+		if segment == "." || segment == ".." {
+			return fmt.Errorf("service: ranking scope cannot contain dot segments")
+		}
 	}
 	return nil
 }

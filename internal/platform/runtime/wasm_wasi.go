@@ -32,12 +32,18 @@ type wasmWASIAdapter struct {
 	decodedResponse  atomic.Bool
 }
 
-func startWASMWASI(parent context.Context, cfg Config) (*wasmWASIAdapter, error) {
+func startWASMWASI(parent context.Context, cfg Config, root *os.Root) (*wasmWASIAdapter, error) {
 	if cfg.ModulePath == "" {
 		return nil, errors.New("runtime: module path is required")
 	}
 
-	wasmBytes, err := os.ReadFile(resolvePath(cfg.Dir, cfg.ModulePath))
+	var wasmBytes []byte
+	var err error
+	if root != nil {
+		wasmBytes, err = root.ReadFile(cfg.ModulePath)
+	} else {
+		wasmBytes, err = os.ReadFile(resolvePath(cfg.Dir, cfg.ModulePath))
+	}
 	if err != nil {
 		return nil, err
 	}

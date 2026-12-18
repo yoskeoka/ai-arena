@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -234,5 +237,104 @@ func TestAdmissionCacheInvalidatesAfterSessionMaterializationFailure(t *testing.
 	}
 	if source.artifactReads != 2 {
 		t.Fatalf("durable reads after failure = %d, want 2", source.artifactReads)
+	}
+}
+
+func writeWASMSidecar(t *testing.T, entry, module string) {
+	t.Helper()
+	data := fmt.Appendf(nil, `{"ai_id":"fixture","protocol":{"game_id":"janken","game_version":"2.1.0","ruleset_version":"regular"},"runtime":{"kind":"wasm-wasi","module":%q}}`, module)
+	if err := os.WriteFile(entry+".arena.json", data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRegistrationAndAdmissionConstrainLocalArtifacts(t *testing.T) {
+	ctx := context.Background()
+	base, outside := t.TempDir(), t.TempDir()
+	for _, path := range []string{filepath.Join(base, "module.wasm"), filepath.Join(base, "fallback"), filepath.Join(outside, "outside.wasm")} {
+		if err := os.WriteFile(path, []byte("fixture"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeWASMSidecar(t, filepath.Join(base, "bot"), "module.wasm")
+	writeWASMSidecar(t, filepath.Join(base, "bad-runtime"), filepath.Join(outside, "outside.wasm"))
+	writeWASMSidecar(t, filepath.Join(outside, "other"), "outside.wasm")
+	if err := os.Symlink(filepath.Join(outside, "other.arena.json"), filepath.Join(base, "bad-sidecar.arena.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "outside.wasm"), filepath.Join(base, "bad-entry")); err != nil {
+		t.Fatal(err)
+	}
+	absolute := filepath.Join(base, "bot")
+	checker, err := NewLocalDryRunChecker(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registration, err := NewGeneralSubmissionService(base, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	game, err := registration.RegisterGame(ctx, GameRegistrationRequest{Game: testSubmission(absolute).Game})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		ref  string
+		want bool
+	}{
+		{"relative sidecar", "bot", true},
+		{"absolute sidecar", absolute, true},
+		{"file URL", (&url.URL{Scheme: "file", Host: "localhost", Path: absolute}).String(), true},
+		{"no sidecar fallback", "fallback", true},
+		{"outside path", filepath.Join(outside, "outside.wasm"), false},
+		{"outside sidecar", "bad-sidecar", false},
+		{"outside runtime", "bad-runtime", false},
+		{"outside entry", "bad-entry", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := checker.Check(ctx, testSubmission(tc.ref)); (err == nil) != tc.want {
+				t.Errorf("admission: %v", err)
+			}
+			_, err := registration.RegisterAI(ctx, AISubmissionRequest{GameRegistrationID: game.RegistrationID, ArtifactRef: tc.ref})
+			if (err == nil) != tc.want {
+				t.Errorf("registration: %v", err)
+			}
+		})
+	}
+}
+
+func TestGoRunChecksEveryLocalSourceFile(t *testing.T) {
+	base, outside := t.TempDir(), t.TempDir()
+	outsideFile := filepath.Join(outside, "outside.go")
+	for _, name := range []string{filepath.Join(base, "main.go"), filepath.Join(base, "helper.go"), outsideFile} {
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outsideFile, filepath.Join(base, "linked.go")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, tc := range []struct {
+		name string
+		args []string
+		ok   bool
+	}{
+		{"in-root sources", []string{"-tags", "fixture", "main.go", "helper.go"}, true},
+		{"extra source outside root", []string{"main.go", outsideFile}, false},
+		{"extra source links outside", []string{"main.go", "linked.go"}, false},
+		{"application arguments", []string{"main.go", "--input", outsideFile}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := append([]string{"go", "run"}, tc.args...)
+			if err := ensureCommandStartable(root, command); (err == nil) != tc.ok {
+				t.Errorf("ensureCommandStartable(%q) = %v, want success %t", command, err, tc.ok)
+			}
+		})
 	}
 }

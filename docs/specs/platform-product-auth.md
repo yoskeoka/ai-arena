@@ -106,8 +106,11 @@ current split-origin では first landing の正本にしない。
 
 - frontend は protected route 到達時、
   anonymous browser を `/login?return_to=<target>` へ送ってよい
-- `return_to` は absolute URL とし、
-  backend は allowlisted frontend origin にしか redirect してはならない
+- frontend の login 画面は、`return_to` を現在の frontend URL を基準に解決する。
+  同じ HTTP(S) origin にある既存の operator route を許可し、query を保持する。
+  解決できない値や許可範囲外の値は `/operator` に戻す。
+- OAuth には検証済みの絶対 URL を渡し、認証済みブラウザーの復帰にも同じ解決結果を使う。
+  backend の callback は allowlisted frontend origin に遷移先を制限する。
 - login success 後の default return は `/operator` とする
 - login failure や invite failure は、
   frontend の `/login` へ `error` query を付けて戻してよい
@@ -118,8 +121,12 @@ current split-origin では first landing の正本にしない。
 - browser に保存するのは opaque session token を入れた http-only cookie だけとする
 - frontend は bearer token を local storage / session storage に保持してはならない
 - frontend から backend への fetch は cookie-based request context を前提にする
-- current split-origin では、frontend の cross-origin fetch が backend cookie を送れるよう、
-  session cookie は secure cross-site fetch に耐える属性で発行しなければならない
+- session と署名付き OAuth state の cookie は、発行と削除の両方で `Secure` と `HttpOnly` を設定する。
+  公開環境では session に `SameSite=None`、state に `SameSite=Lax` を設定する。
+  転送ヘッダーの有無で保護属性は変わらない。削除時は発行時と同じ cookie 名と path を使う。
+- ローカル HTTP での cookie 利用は、開発・CI が明示的に有効化し、
+  backend の listen address と公開 URL、および frontend の許可 origin が loopback に限られる場合に許可する。
+  ローカル検証は loopback で `Secure` cookie を受け付ける Chromium を使用し、session は `SameSite=Lax` とする。
 - backend CORS は allowlisted frontend origin に対して
   credentials 付き request を許可しなければならない
 - current split-origin の canonical frontend origin は staging と production の Pages origin に限り、
@@ -214,6 +221,8 @@ provider 固有 subject や login name は `account` に混ぜず、
 
 - local backend callback URL は
   `http://localhost:10000/auth/github/callback`
+- 開発・CI の HTTP 検証では、`ARENA_AUTH_LOOPBACK_HTTP_ORIGIN` に backend の loopback HTTP origin を指定する。
+  backend は同じ port の loopback address で待ち受け、frontend の復帰先も loopback origin に限定する。
 
 ## Browser Verification Seam
 
@@ -239,6 +248,9 @@ provider 固有 subject や login name は `account` に混ぜず、
   - browser が到達する authorize form
   - backend が呼ぶ token exchange endpoint
   - backend が呼ぶ identity/profile endpoint
+- GitHub test double は起動時に許可する loopback callback を一つ受け取る。authorize request の
+  `redirect_uri` は scheme、origin、port、path が登録に一致するときだけ受け付ける。
+  遷移先は登録済み callback から作り、OAuth code と state を query に設定する。
 - provider test double は canonical test user catalog を自前で持ってよい
   - 例:
     `spectator-user01`、`developer-user01`、`operator-user01`

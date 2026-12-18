@@ -10,9 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yoskeoka/ai-arena/artifactbundle"
 	"github.com/yoskeoka/ai-arena/internal/platform/artifacts"
+	"github.com/yoskeoka/ai-arena/internal/platform/catalog"
 	"github.com/yoskeoka/ai-arena/internal/platform/contract"
 	"github.com/yoskeoka/ai-arena/internal/platform/match"
+	"github.com/yoskeoka/ai-arena/internal/platform/runtime"
 )
 
 func TestCommandServiceSubmitSuccess(t *testing.T) {
@@ -143,11 +146,18 @@ func TestInMemoryQueueStoreCopiesSubmissionPlayers(t *testing.T) {
 }
 
 func TestEnsureCommandStartableSupportsGoRunFlags(t *testing.T) {
-	baseDir := repoRoot(t)
-	command := []string{"go", "run", "-mod=mod", "-tags", "integration", "./testdata/ai/janken/janken-rock-ai"}
-
-	if err := ensureCommandStartable(baseDir, command); err != nil {
-		t.Fatalf("ensureCommandStartable() error = %v", err)
+	root, err := os.OpenRoot(repoRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, command := range [][]string{
+		{"go", "run", "-mod=mod", "-tags", "integration", "./testdata/ai/janken/janken-rock-ai"},
+		{"go", "run", "."},
+	} {
+		if err := ensureCommandStartable(root, command); err != nil {
+			t.Errorf("ensureCommandStartable(%q): %v", command, err)
+		}
 	}
 }
 
@@ -506,4 +516,82 @@ func repoRoot(t *testing.T) string {
 func repoJoin(t *testing.T, rel string) string {
 	t.Helper()
 	return filepath.Join(repoRoot(t), filepath.Clean(rel))
+}
+
+func TestWorkerWASMReadsOnlyWithinArtifactRoot(t *testing.T) {
+	ctx := context.Background()
+	base, outside := t.TempDir(), t.TempDir()
+	module := filepath.Join(base, "module.wasm")
+	externalModule := filepath.Join(outside, "module.wasm")
+	bundle, err := artifactbundle.Read(bundleFixture(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wasm := artifactbundle.ModuleBytes(bundle.Bytes, bundle.Manifest.Runtime.Module)
+	for _, path := range []string{module, externalModule} {
+		if err := os.WriteFile(path, wasm, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	submission := testSubmission("bot")
+	writeWASMSidecar(t, filepath.Join(base, "bot"), "module.wasm")
+	checker, err := NewLocalDryRunChecker(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checker.Check(ctx, submission); err != nil {
+		t.Fatal(err)
+	}
+	invoker, err := NewLocalRunnerInvoker(base, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, sessions, err := invoker.loadPlayersAndSessions(ctx, submission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeSessions(sessions)
+
+	root, err := openArtifactRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	loaded, err := loadRegisteredArtifact(root, catalog.GameMetadata(submission.Game), "bot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(externalModule, module); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := invoker.loadPlayersAndSessions(ctx, submission); err == nil {
+		t.Fatal("worker accepted a module redirected outside the admitted artifact root")
+	}
+	if adapter, err := runtime.StartInRoot(ctx, loaded.Runtime, root); err == nil {
+		_ = adapter.Close(ctx)
+		t.Fatal("WASM reader opened a module redirected after the existence check")
+	}
+
+	data := buildWASIBundle(t, "./testdata/ai/janken/janken-go-wasm-ai", `{"schema_version":"arena-bundle/v1","artifact_kind":"ai","game_id":"janken","game_version":"2.1.0","ai_id":"fixture","runtime":{"kind":"wasm-wasi","module":"module.wasm","memory_limit_pages":1024}}`)
+	admitted, err := artifactbundle.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := newFilesystemTestBundleStore(t)
+	if err := store.Put(ctx, admitted); err != nil {
+		t.Fatal(err)
+	}
+	submission.Players[0].ArtifactRef = ""
+	submission.Players[0].ArtifactID = admitted.Digest
+	if err := checker.WithBundleStore(store).Check(ctx, submission); err != nil {
+		t.Fatalf("digest admission failed: %v", err)
+	}
+	_, sessions, err = invoker.WithBundleStore(store).loadPlayersAndSessions(ctx, submission)
+	if err != nil {
+		t.Fatalf("materialized bundle start failed: %v", err)
+	}
+	closeSessions(sessions)
 }
