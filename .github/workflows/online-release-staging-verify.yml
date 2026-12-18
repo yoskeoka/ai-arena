@@ -163,7 +163,6 @@ jobs:
         working-directory: operator-ui
         env:
           CI: "true"
-          OPERATOR_UI_SKIP_BROWSER_BOOTSTRAP: "1"
           OPERATOR_UI_BASE_URL: ${{ needs.prepare.outputs.frontend_url }}
           OPERATOR_UI_BACKEND_BASE_URL: ${{ needs.prepare.outputs.backend_url }}
           OPERATOR_UI_EXPECT_VERSION_SHA: ${{ needs.prepare.outputs.target_sha }}
