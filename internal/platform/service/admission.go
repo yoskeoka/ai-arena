@@ -208,11 +208,24 @@ func ensureCommandStartable(root *os.Root, command []string) error {
 		return fmt.Errorf("runtime.command is required")
 	}
 	if len(command) >= 3 && command[0] == "go" && command[1] == "run" {
-		target, err := goRunTarget(command)
+		target, err := goRunTargetIndex(command)
 		if err != nil {
 			return err
 		}
-		return ensureCommandTargetExists(root, target)
+		if err := ensureCommandTargetExists(root, command[target]); err != nil {
+			return err
+		}
+		if strings.HasSuffix(command[target], ".go") {
+			for _, filename := range command[target+1:] {
+				if !strings.HasSuffix(filename, ".go") {
+					break
+				}
+				if err := ensureCommandTargetExists(root, filename); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
 	if !looksLikePath(command[0]) {
 		return nil
@@ -220,19 +233,19 @@ func ensureCommandStartable(root *os.Root, command []string) error {
 	return ensureCommandTargetExists(root, command[0])
 }
 
-func goRunTarget(command []string) (string, error) {
+func goRunTargetIndex(command []string) (int, error) {
 	const separator = "--"
 
 	for i := 2; i < len(command); i++ {
 		arg := command[i]
 		if arg == separator {
 			if i+1 >= len(command) {
-				return "", fmt.Errorf("go run command is missing a package or file target")
+				return 0, fmt.Errorf("go run command is missing a package or file target")
 			}
-			return command[i+1], nil
+			return i + 1, nil
 		}
 		if !strings.HasPrefix(arg, "-") || arg == "-" {
-			return arg, nil
+			return i, nil
 		}
 		if strings.Contains(arg, "=") || isGoRunBooleanFlag(arg) {
 			continue
@@ -240,12 +253,12 @@ func goRunTarget(command []string) (string, error) {
 		if isGoRunValueFlag(arg) {
 			i++
 			if i >= len(command) {
-				return "", fmt.Errorf("go run flag %q is missing a value", arg)
+				return 0, fmt.Errorf("go run flag %q is missing a value", arg)
 			}
 			continue
 		}
 	}
-	return "", fmt.Errorf("go run command is missing a package or file target")
+	return 0, fmt.Errorf("go run command is missing a package or file target")
 }
 
 func ensureCommandTargetExists(root *os.Root, target string) error {

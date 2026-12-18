@@ -63,7 +63,9 @@ test("remote read-only smoke verifies version, anonymous session, and operator l
       serviceWorkers: "block",
     });
     const page = await context.newPage();
-    await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    if (captureArtifacts) {
+      await context.tracing.start({ screenshots: true, snapshots: true, sources: true });
+    }
     try {
       await page.goto("/");
       await expect(page.getByRole("heading", { name: "Sign in with GitHub" })).toBeVisible();
@@ -76,7 +78,9 @@ test("remote read-only smoke verifies version, anonymous session, and operator l
       await testInfo.attach("remote-smoke-screenshot", { body: await page.screenshot(), contentType: "image/png" });
       throw error;
     } finally {
-      await context.tracing.stop({ path: testInfo.outputPath("trace.zip") });
+      if (captureArtifacts) {
+        await context.tracing.stop({ path: testInfo.outputPath("trace.zip") });
+      }
       await context.close();
     }
   } finally {

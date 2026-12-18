@@ -303,3 +303,38 @@ func TestRegistrationAndAdmissionConstrainLocalArtifacts(t *testing.T) {
 		})
 	}
 }
+
+func TestGoRunChecksEveryLocalSourceFile(t *testing.T) {
+	base, outside := t.TempDir(), t.TempDir()
+	outsideFile := filepath.Join(outside, "outside.go")
+	for _, name := range []string{filepath.Join(base, "main.go"), filepath.Join(base, "helper.go"), outsideFile} {
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outsideFile, filepath.Join(base, "linked.go")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, tc := range []struct {
+		name string
+		args []string
+		ok   bool
+	}{
+		{"in-root sources", []string{"-tags", "fixture", "main.go", "helper.go"}, true},
+		{"extra source outside root", []string{"main.go", outsideFile}, false},
+		{"extra source links outside", []string{"main.go", "linked.go"}, false},
+		{"application arguments", []string{"main.go", "--input", outsideFile}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command := append([]string{"go", "run"}, tc.args...)
+			if err := ensureCommandStartable(root, command); (err == nil) != tc.ok {
+				t.Errorf("ensureCommandStartable(%q) = %v, want success %t", command, err, tc.ok)
+			}
+		})
+	}
+}
