@@ -1,0 +1,30 @@
+{
+  "match_id": "reversi-standard",
+  "selected_run_id": "run-32fc16a3-47f3-414f-a999-41dca13103de",
+  "game": {
+    "game_id": "reversi",
+    "game_version": "1.1.0",
+    "ruleset_version": "standard"
+  },
+  "lifecycle_state": "completed",
+  "participants": [
+    {
+      "player_id": "p1",
+      "display_name": "Reference 1",
+      "ai_submission_id": "ai-1"
+    },
+    {
+      "player_id": "p2",
+      "display_name": "Reference 2",
+      "ai_submission_id": "ai-2"
+    }
+  ],
+  "completed_at": "2026-12-19T17:01:53.246429972Z",
+  "replay": {
+    "availability": "available",
+    "format": "reversi/replay",
+    "version": "1",
+    "size_bytes": 5703,
+    "digest": "178b02cfb36e3e65eb5230a7650135edf6a57fbf0b2c49ac72f7d1ee92e64164"
+  }
+}
