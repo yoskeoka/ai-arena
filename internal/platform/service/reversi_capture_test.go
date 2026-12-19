@@ -119,8 +119,9 @@ func TestCaptureReversi(t *testing.T) {
 	d := fixtureDecode[PublicMatchDetail](t, detail)
 	s := fixtureDecode[PublicStateResponse](t, state)
 	r := fixtureDecode[PublicReplayResponse](t, replay)
-	if !bytes.Equal(detail, get("")) || d.MatchID != sub.MatchID || s.MatchID != sub.MatchID || d.SelectedRunID != sub.RunID || s.SelectedRunID != sub.RunID ||
-		len(terminal.payload) == 0 || !bytes.Equal(terminal.payload, fixtureCompact(t, r.Payload)) || s.Turn != states.last.Turn || len(s.PublicState) == 0 || !bytes.Equal(fixtureCompact(t, s.PublicState), states.last.PublicState) {
+	checkStoredReplay(t, done.Terminal.PublicReplayPath, terminal.payload, d.Replay)
+	if !fixtureJSONEqual(t, detail, get("")) || d.MatchID != sub.MatchID || s.MatchID != sub.MatchID || d.SelectedRunID != sub.RunID || s.SelectedRunID != sub.RunID ||
+		d.Replay.Format != r.Format || d.Replay.Version != r.Version || !fixtureJSONEqual(t, terminal.payload, r.Payload) || s.Turn != states.last.Turn || len(s.PublicState) == 0 || !fixtureJSONEqual(t, s.PublicState, states.last.PublicState) {
 		t.Fatal("public response differs from captured run")
 	}
 	for name, b := range map[string][]byte{"detail": detail, "state": state, "replay": replay} {

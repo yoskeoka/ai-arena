@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/yoskeoka/ai-arena/internal/platform/game"
@@ -34,6 +37,7 @@ func fixtureGET(t *testing.T, q QueueStore, s PublicStateStore, id string) func(
 		return w.Body.Bytes()
 	}
 }
+
 func fixtureDecode[T any](t *testing.T, b []byte) T {
 	var v T
 	fixtureCheck(t, json.Unmarshal(b, &v))
@@ -68,8 +72,81 @@ func fixtureQueue(t *testing.T, d PublicMatchDetail, s PublicStateResponse, r Pu
 	return fixtureGET(t, q, states, sub.MatchID), terminal.PublicReplayPath
 }
 
-func fixtureCompact(t *testing.T, raw []byte) []byte {
-	var b bytes.Buffer
-	fixtureCheck(t, json.Compact(&b, raw))
-	return b.Bytes()
+func fixtureJSONEqual(t *testing.T, a, b []byte) bool {
+	return reflect.DeepEqual(fixtureDecode[any](t, a), fixtureDecode[any](t, b))
+}
+
+func checkStoredReplay(t *testing.T, path string, input []byte, meta PublicReplayMetadata) {
+	t.Helper()
+	stored, err := os.ReadFile(path)
+	fixtureCheck(t, err)
+	if len(input) == 0 || !bytes.Equal(stored, input) || meta.SizeBytes != int64(len(input)) || meta.Digest != replayDigest(input) {
+		t.Fatal("stored replay or metadata differs from persister input")
+	}
+}
+
+func TestReversiPublicFixture(t *testing.T) {
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(repoRoot(t), "fixtures/public/reversi/v1", name))
+		fixtureCheck(t, err)
+		return b
+	}
+	manifest := read("manifest.json")
+	if replayDigest(manifest) != "1bdd151ced023720527fcf55a6f970ee080d072f36cc98530e1ee2f9b07f076f" {
+		t.Fatal("immutable v1 manifest changed")
+	}
+	type provenance struct {
+		Hashes map[string]string `json:"sha256"`
+		Match  string            `json:"match_id"`
+		Run    string            `json:"selected_run_id"`
+	}
+	m := fixtureDecode[provenance](t, manifest)
+	detail, state, replay := read("detail.json"), read("state.json"), read("replay.json")
+	d := fixtureDecode[PublicMatchDetail](t, detail)
+	s := fixtureDecode[PublicStateResponse](t, state)
+	r := fixtureDecode[PublicReplayResponse](t, replay)
+	if d.MatchID != m.Match || d.SelectedRunID != m.Run || d.LifecycleState != StateCompleted || d.CompletedAt == nil || s.StateVersion != 62 || s.Turn != 62 || s.Availability != "available" || s.RetryAfterMS != 0 {
+		t.Fatal("unexpected match or terminal state")
+	}
+	meta := d.Replay
+	if meta.Availability != "available" || r.Availability != "available" || meta.Format != r.Format || meta.Version != r.Version {
+		t.Fatal("inconsistent replay metadata")
+	}
+	// The offline persister receives the fixture's JSON value with its own formatting.
+	// Only the capture test has the original game bytes.
+	get, path := fixtureQueue(t, d, s, r)
+	liveDetail := get("")
+	checkStoredReplay(t, path, r.Payload, fixtureDecode[PublicMatchDetail](t, liveDetail).Replay)
+	expected := fixtureDecode[map[string]any](t, detail)
+	metadata := expected["replay"].(map[string]any)
+	metadata["size_bytes"] = len(r.Payload)
+	metadata["digest"] = replayDigest(r.Payload)
+	expectedDetail, err := json.Marshal(expected)
+	fixtureCheck(t, err)
+	validFile := func(name string, b []byte) bool { return replayDigest(b) == m.Hashes[name] }
+	if !validFile("detail.json", detail) || !validFile("state.json", state) || !validFile("replay.json", replay) {
+		t.Fatal("fixture checksum mismatch")
+	}
+	if !fixtureJSONEqual(t, expectedDetail, liveDetail) || !fixtureJSONEqual(t, state, get("/state")) || !fixtureJSONEqual(t, replay, get("/replay")) {
+		t.Fatal("anonymous HTTP differs from v1")
+	}
+	if !fixtureJSONEqual(t, []byte(`{"a":1, "b":2}`), []byte(`{ "b": 2,"a":1 }`)) {
+		t.Fatal("formatting affected JSON comparison")
+	}
+	other := bytes.Replace(state, []byte(m.Run), []byte("another-run"), 1)
+	private := bytes.Replace(detail, []byte("{"), []byte(`{"output_dir":"private",`), 1)
+	if fixtureJSONEqual(t, state, other) || fixtureJSONEqual(t, detail, private) || validFile("state.json", detail) {
+		t.Fatal("accepted mixed run, private field or substituted file")
+	}
+	unavailable := func() {
+		if fixtureDecode[PublicMatchDetail](t, get("")).Replay.Availability != "replay_unavailable" || fixtureDecode[PublicReplayResponse](t, get("/replay")).Availability != "replay_unavailable" {
+			t.Fatal("invalid replay still available")
+		}
+	}
+	corrupt := bytes.Clone(r.Payload)
+	corrupt[2] ^= 1
+	fixtureCheck(t, os.WriteFile(path, corrupt, 0600))
+	unavailable()
+	fixtureCheck(t, os.Remove(path))
+	unavailable()
 }
