@@ -77,3 +77,13 @@ admitted WASI game master が valid な terminal public replay を提供する�
 resource cleanup をまたいでその replay capability を保持し、既存の replay artifact と metadata の永続化・公開へ渡す。
 この保持は game-owned で opaque な payload を変更せず、replay を提供しない game と artifact の integrity または
 retention failure は従来どおり unavailable とする。
+
+## Reversi の互換性検証
+
+ai-arena は隔離した standard 一試合から匿名で取得した詳細・最終状態・公開 replay と由来を配布する。
+replay は run を識別しないため、取得前後の詳細が変わらず、最終状態と試合・選択 run が一致する組だけを採用する。
+非公開成果物やその保存先、認証情報、実参加者情報は含めない。HTTP 契約は typespec/namespaces/public/api.tsp に従う。
+提供者はゲーム固有の意味と復号を管理する。実際の公開応答と提供者による終局再構築の互換性を固定するため、
+現行 API の回帰検証に fixtures/public/reversi/v1 を使う。差異を隠す再採取は行わない。
+利用者は同一 Git commit と fixture 版の全ファイルを取得し、manifest の SHA-256 で各応答を検証する。
+fixture 版は HTTP・ゲーム・replay 形式の版から独立し、更新は旧版を保存したまま新版を追加する。

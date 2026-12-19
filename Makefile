@@ -299,3 +299,10 @@ run-echo-sequential:
 		--output-dir "$$output_dir" \
 		--player p1=./testdata/ai/echo/echo-ai-sequential \
 		--player p2=./testdata/ai/echo/echo-ai-sequential
+
+.PHONY: capture-reversi-fixture verify-reversi-viewer
+capture-reversi-fixture:
+	env $(GO_ENV) bash tools/dev/reversi-fixture.sh capture
+
+verify-reversi-viewer:
+	bash tools/dev/reversi-fixture.sh viewer
