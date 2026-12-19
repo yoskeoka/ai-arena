@@ -13,7 +13,7 @@ export FIXTURE_DIR="$dir/fixtures/public/reversi/v1"
 make verify-reversi-viewer
 ```
 
-viewer は Git、Node.js と npm を使って manifest と同じ固定 commit を一時取得する。
+検証には Git、jq、Node.js、npm を使う。選択した manifest の viewer_commit から固定版を一時取得する。
 詳細・最終状態・replay の本文を匿名 GET 相当の fetcher から渡す。サービスの起動や認証は不要。
 公式 viewer が盤面・得点・手番を照合し、未対応版と得点不一致も拒否することを確認する。
 公開範囲と JSON の比較方法は docs/specs/platform-public-spectator.md を参照する。

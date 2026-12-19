@@ -31,6 +31,7 @@ capture)
 viewer)
   trap 'rm -rf "$tmp"' EXIT
   export FIXTURE_DIR="${FIXTURE_DIR:-$PWD/fixtures/public/reversi/v1}"
+  viewer=$(jq -er '.viewer_commit | strings | select(test("^[0-9a-f]{40}$"))' "$FIXTURE_DIR/manifest.json")
   git -C "$tmp" init -q
   git -C "$tmp" fetch --depth=1 "https://github.com/$repo.git" "$viewer"
   git -C "$tmp" checkout -q --detach "$viewer"
