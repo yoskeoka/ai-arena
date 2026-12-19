@@ -2,8 +2,8 @@
 
 ## 目的
 
-このドキュメントは、Phase 7 の online operator cycle で扱う
-ranking aggregate の最小 lifecycle を定義する。
+このドキュメントは operator 向け durable snapshot の lifecycle と、
+将来の leaderboard 集計を支える Postgres ranking fact store の契約を定義する。
 
 ここで固定するのは、どの completed run を ranking input とみなし、
 どの単位で durable snapshot を更新し、
@@ -19,7 +19,7 @@ retry / rerun / correction とどう整合させるかである。
 - durable ranking snapshot の最小 field
 - incremental update と full recompute の責務分離
 - CLI-first の ranking read / verify helper surface
-- leaderboard family への引き継ぎ境界
+- Postgres ranking fact の保存、再集計、検証と leaderboard family への引き継ぎ境界
 
 この spec が定義しないもの:
 
@@ -234,7 +234,7 @@ recompute や snapshot repair を browser から直接叩く route は
 
 ## Leaderboard Family への引き継ぎ境界
 
-leaderboard / standings / history view は、この ranking snapshot の上に載る read-only family として扱う。
+leaderboard / standings / history view は、Postgres ranking fact を集計する read-only family として扱う。
 
 この spec で固定するのは:
 
@@ -250,5 +250,41 @@ leaderboard / standings / history view は、この ranking snapshot の上に�
 - public / authenticated route shape
 - long-term history retention UI
 
-leaderboard family の plan は、ここで定義した snapshot を source-of-truth として読めばよく、
-再び `record.json` 全件走査を既定 read path にしてはならない。
+## Postgres Ranking Facts
+
+Postgres は leaderboard 集計の正本とする。既存の durable snapshot は operator 用の
+all-time view として運用を続け、将来は DB 由来の export または cache にできる。
+既存の snapshot CLI と operator HTTP は従来の保存・検証経路を使う。
+
+fact は completed result の run と placement player の組ごとに 1 件とする。
+stable bot identity、当時の表示名、順位、summary 内の順序を保存する。
+logical match、game scope、official selection、完了日時は永続 run metadata を参照する。
+同じ bot が 1 match に複数 player として出場した場合も placement はそれぞれ保持する。
+summary の match と scope は run metadata に一致しなければならない。
+stable bot identity がない旧 run、順位のない result、failed / canceled result からは fact を作らない。
+
+新しい run の fact は terminal artifact の保存後、completed への更新と同じ DB transaction で保存する。
+保存済み summary の順位や metadata が不正な場合、run は completed として保持し、
+fact の生成エラーを返す。このエラーで同じ run を自動再実行してはならない。
+rerun candidate の fact は保存できるが、集計は現在の official completed run だけを読む。
+correction では official selection を切り替えることで、対象 match の寄与全体を置き換える。
+過去の candidate を promote するときは、切り替え前に compact summary から必要な fact を補う。
+retry や cancellation の採用条件は match request scheduling の契約に従う。
+
+DB 集計 CLI は game ID・game version・ruleset version の 1 scope を指定する。
+
+- `ranking-facts-recompute` は Postgres だけを読み、既存 snapshot と同じ集計 payload を返す。
+  期間指定なしでは all-time、`--from` と `--until` の両方を RFC 3339 で指定すると
+  official run の DB 完了日時に対し開始を含み終了を含まない区間を集計する。
+  開始は終了より前でなければならない。完了日時が未記録の旧 run は all-time に含める。
+  correction 後の期間所属は新しく採用された run の完了日時で決まる。
+- `ranking-facts-backfill` は同じ scope の現在の official run を compact summary から取り込む。
+  run ごとに placement 全体を置き換える。途中で失敗した場合も同じコマンドを再実行できる。
+- `ranking-facts-verify` は同じ scope の all-time DB facts を compact summary と照合し、
+  欠落、余分なデータ、内容が異なる run ID を返す。対象 run の summary が取得できない場合、
+  backfill と verify は対象 run を示すエラーを返す。安定したデータの照合には official selection の
+  更新がない時間帯に実行する。
+
+DB 集計の利用開始時は既存 scope ごとに backfill と verify を実行する。
+再集計は fact を変更せず、永続 run metadata と保存済み placement だけを使う。
+公開 leaderboard の sort、tie-break、追加 filter と HTTP contract は後続の仕様で定義する。

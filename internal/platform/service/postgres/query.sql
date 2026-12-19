@@ -183,3 +183,24 @@ SELECT ai_submission_id, bot_id, artifact_id, runtime_kind, ai_id, validation_st
 FROM ai_submission_revisions
 WHERE bot_id = $1
 ORDER BY created_at;
+
+-- name: DeleteRankingPlacements :exec
+DELETE FROM ranking_placements WHERE run_id = $1;
+
+-- name: CreateRankingPlacement :exec
+INSERT INTO ranking_placements (run_id, player_id, bot_id, bot_name, place, placement_order)
+VALUES ($1, $2, $3, $4, $5, $6);
+
+-- name: HasRankingPlacements :one
+SELECT EXISTS (SELECT 1 FROM ranking_placements WHERE run_id = $1);
+
+-- name: ListOfficialRankingPlacements :many
+SELECT runs.match_id, placements.run_id, placements.player_id, placements.bot_id,
+       placements.bot_name, placements.place
+FROM service_queue_records AS runs
+JOIN ranking_placements AS placements ON placements.run_id = runs.submission_id
+WHERE runs.game_id = @game_id AND runs.game_version = @game_version
+  AND runs.ruleset_version = @ruleset_version AND runs.official AND runs.state = 'completed'
+  AND (sqlc.narg(window_start)::timestamptz IS NULL OR runs.completed_at >= sqlc.narg(window_start))
+  AND (sqlc.narg(window_end)::timestamptz IS NULL OR runs.completed_at < sqlc.narg(window_end))
+ORDER BY runs.queue_order, placements.placement_order;

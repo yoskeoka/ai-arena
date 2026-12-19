@@ -20,3 +20,7 @@ CREATE TABLE service_queue_records (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX service_queue_records_official_ranking_idx
+    ON service_queue_records (game_id, game_version, ruleset_version, completed_at)
+    WHERE official AND state = 'completed';

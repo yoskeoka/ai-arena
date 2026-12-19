@@ -203,8 +203,8 @@ remote object storage locator の取得方法や認可は後続 plan へ残す�
 
 ranking aggregate はこの per-match read model とは別 contract である。
 ranking lifecycle は `result-summary.json` と persisted submission metadata を使って
-cross-match snapshot を構築するが、
-`list` / `get` / `read` 自体に ranking row や leaderboard view を混ぜてはならない。
+cross-match snapshot を構築する。期間条件付き leaderboard の基盤は、同じ ranking lifecycle で定義する
+Postgres facts の集計である。`list` / `get` / `read` に ranking row や leaderboard view を混ぜてはならない。
 
 ## Deferred Follow-Ups
 

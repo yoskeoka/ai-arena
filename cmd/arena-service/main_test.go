@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	goRuntime "runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,9 +167,91 @@ func TestRunWithoutSubcommandShowsTopLevelUsage(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() returned nil error")
 	}
-	want := "usage: arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|signup-invite-create> ..."
+	want := "usage: arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create> ..."
 	if err.Error() != want {
 		t.Fatalf("error = %q, want %q", err.Error(), want)
+	}
+}
+
+func TestRunRankingFactWindowFlags(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"invalid start", []string{"--from", "2026-12-01", "--until", "2027-01-01T00:00:00Z"}, "--from requires"},
+		{"missing end", []string{"--from", "2026-12-01T00:00:00Z"}, "--until requires"},
+		{"missing start", []string{"--until", "2027-01-01T00:00:00Z"}, "--from requires"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"ranking-facts-recompute"}, tt.args...)
+			factory := func(string, time.Duration, string, artifactRuntimeConfig) (*cliApp, error) {
+				return &cliApp{}, nil
+			}
+			var stdout, stderr bytes.Buffer
+			err := runWithFactory(args, &stdout, &stderr, factory)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("runWithFactory() error = %v, want substring %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRunPostgresRankingFactCommands(t *testing.T) {
+	dsn := os.Getenv("AI_ARENA_PG_TEST_DSN")
+	if dsn == "" {
+		t.Skip("AI_ARENA_PG_TEST_DSN is not set")
+	}
+	queue, err := service.NewPostgresQueueStore(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer queue.Close()
+	snapshots, err := service.NewLocalRankingSnapshotStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rankings, err := service.NewRankingService(snapshots, queue)
+	if err != nil {
+		t.Fatal(err)
+	}
+	factory := func(string, time.Duration, string, artifactRuntimeConfig) (*cliApp, error) {
+		return &cliApp{rankings: rankings}, nil
+	}
+	tests := []struct {
+		command string
+		window  []string
+		field   string
+		want    string
+	}{
+		{"ranking-facts-backfill", nil, "backfilled_runs", "0"},
+		{"ranking-facts-verify", nil, "matches", "true"},
+		{"ranking-facts-recompute", []string{"--from", "2026-12-01T00:00:00Z", "--until", "2027-01-01T00:00:00Z"}, "completed_matches", "0"},
+		{"ranking-facts-recompute", []string{"--from", "2027-01-01T00:00:00Z", "--until", "2026-12-01T00:00:00Z"}, "", "--from earlier than --until"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.command+"/"+tt.field, func(t *testing.T) {
+			args := []string{tt.command, "--game-id", "ranking-cli-fixture", "--game-version", "1", "--ruleset-version", "default"}
+			var stdout, stderr bytes.Buffer
+			err := runWithFactory(append(args, tt.window...), &stdout, &stderr, factory)
+			if tt.field == "" {
+				if err == nil || !strings.Contains(err.Error(), tt.want) {
+					t.Fatalf("runWithFactory() error = %v, want substring %q", err, tt.want)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var payload map[string]json.RawMessage
+			if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(payload[tt.field]); got != tt.want {
+				t.Fatalf("%s = %q, want %q", tt.field, got, tt.want)
+			}
+		})
 	}
 }
 

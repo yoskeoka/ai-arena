@@ -187,6 +187,41 @@ func (q *Queries) CreateQueueRecord(ctx context.Context, arg CreateQueueRecordPa
 	return err
 }
 
+const createRankingPlacement = `-- name: CreateRankingPlacement :exec
+INSERT INTO ranking_placements (run_id, player_id, bot_id, bot_name, place, placement_order)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateRankingPlacementParams struct {
+	RunID          string
+	PlayerID       string
+	BotID          string
+	BotName        string
+	Place          int32
+	PlacementOrder int32
+}
+
+func (q *Queries) CreateRankingPlacement(ctx context.Context, arg CreateRankingPlacementParams) error {
+	_, err := q.db.Exec(ctx, createRankingPlacement,
+		arg.RunID,
+		arg.PlayerID,
+		arg.BotID,
+		arg.BotName,
+		arg.Place,
+		arg.PlacementOrder,
+	)
+	return err
+}
+
+const deleteRankingPlacements = `-- name: DeleteRankingPlacements :exec
+DELETE FROM ranking_placements WHERE run_id = $1
+`
+
+func (q *Queries) DeleteRankingPlacements(ctx context.Context, runID string) error {
+	_, err := q.db.Exec(ctx, deleteRankingPlacements, runID)
+	return err
+}
+
 const getQueueRecord = `-- name: GetQueueRecord :one
 SELECT
     submission_id,
@@ -324,6 +359,17 @@ func (q *Queries) GetQueueRecordForUpdate(ctx context.Context, submissionID stri
 	return i, err
 }
 
+const hasRankingPlacements = `-- name: HasRankingPlacements :one
+SELECT EXISTS (SELECT 1 FROM ranking_placements WHERE run_id = $1)
+`
+
+func (q *Queries) HasRankingPlacements(ctx context.Context, runID string) (bool, error) {
+	row := q.db.QueryRow(ctx, hasRankingPlacements, runID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const heartbeatQueueRecord = `-- name: HeartbeatQueueRecord :execrows
 UPDATE service_queue_records
 SET lease_deadline = $1, last_heartbeat_at = $2, updated_at = NOW()
@@ -349,6 +395,68 @@ func (q *Queries) HeartbeatQueueRecord(ctx context.Context, arg HeartbeatQueueRe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listOfficialRankingPlacements = `-- name: ListOfficialRankingPlacements :many
+SELECT runs.match_id, placements.run_id, placements.player_id, placements.bot_id,
+       placements.bot_name, placements.place
+FROM service_queue_records AS runs
+JOIN ranking_placements AS placements ON placements.run_id = runs.submission_id
+WHERE runs.game_id = $1 AND runs.game_version = $2
+  AND runs.ruleset_version = $3 AND runs.official AND runs.state = 'completed'
+  AND ($4::timestamptz IS NULL OR runs.completed_at >= $4)
+  AND ($5::timestamptz IS NULL OR runs.completed_at < $5)
+ORDER BY runs.queue_order, placements.placement_order
+`
+
+type ListOfficialRankingPlacementsParams struct {
+	GameID         string
+	GameVersion    string
+	RulesetVersion string
+	WindowStart    pgtype.Timestamptz
+	WindowEnd      pgtype.Timestamptz
+}
+
+type ListOfficialRankingPlacementsRow struct {
+	MatchID  string
+	RunID    string
+	PlayerID string
+	BotID    string
+	BotName  string
+	Place    int32
+}
+
+func (q *Queries) ListOfficialRankingPlacements(ctx context.Context, arg ListOfficialRankingPlacementsParams) ([]ListOfficialRankingPlacementsRow, error) {
+	rows, err := q.db.Query(ctx, listOfficialRankingPlacements,
+		arg.GameID,
+		arg.GameVersion,
+		arg.RulesetVersion,
+		arg.WindowStart,
+		arg.WindowEnd,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOfficialRankingPlacementsRow
+	for rows.Next() {
+		var i ListOfficialRankingPlacementsRow
+		if err := rows.Scan(
+			&i.MatchID,
+			&i.RunID,
+			&i.PlayerID,
+			&i.BotID,
+			&i.BotName,
+			&i.Place,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listOwnedBots = `-- name: ListOwnedBots :many

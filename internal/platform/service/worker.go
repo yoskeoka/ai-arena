@@ -107,11 +107,23 @@ func (w *Worker) ProcessNext(ctx context.Context, workerID string) (QueueRecord,
 		}
 		record.Submission.Official = official
 	}
-	if err := w.queue.Update(ctx, record); err != nil {
+	summary := summaryFromRecord(result)
+	var factErr error
+	if store, ok := w.queue.(*PostgresQueueStore); ok && summary.Status == game.StatusCompleted {
+		var ranking *rankingUpdate
+		ranking, factErr = buildRankingFactUpdate(record.Submission, summary)
+		err = store.update(ctx, record, ranking)
+	} else {
+		err = w.queue.Update(ctx, record)
+	}
+	if err != nil {
 		return QueueRecord{}, err
 	}
-	if w.rankings != nil && result.Record.Status == game.StatusCompleted && record.Submission.Official {
-		if err := w.rankings.ApplyCompleted(ctx, record.Submission, summaryFromRecord(result)); err != nil {
+	if factErr != nil {
+		return cloneQueueRecord(record), factErr
+	}
+	if w.rankings != nil && summary.Status == game.StatusCompleted && record.Submission.Official {
+		if err := w.rankings.ApplyCompleted(ctx, record.Submission, summary); err != nil {
 			return cloneQueueRecord(record), err
 		}
 	}
