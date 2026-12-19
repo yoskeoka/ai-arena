@@ -521,21 +521,7 @@ func applyRankingUpdate(snapshot RankingSnapshot, update rankingUpdate) (Ranking
 		entries[entry.BotID] = entry
 	}
 	for _, placement := range update.Placements {
-		entry := normalizeRankingEntry(entries[placement.BotID])
-		entry.BotID = placement.BotID
-		if strings.TrimSpace(placement.BotName) != "" {
-			entry.BotName = placement.BotName
-		}
-		entry.LastPlayerID = placement.PlayerID
-		entry.MatchesPlayed++
-		entry.PlacementCounts[placement.Place]++
-		if placement.Place == 1 {
-			entry.FirstPlaces++
-		}
-		entry.LastRunID = update.RunID
-		entry.LastMatchID = update.MatchID
-		entry.LastStatus = update.Status
-		entries[placement.BotID] = entry
+		entries[placement.BotID] = applyRankingPlacement(entries[placement.BotID], update, placement)
 	}
 
 	snapshot.AppliedRunIDs = append(snapshot.AppliedRunIDs, update.RunID)
@@ -551,6 +537,24 @@ func applyRankingUpdate(snapshot RankingSnapshot, update rankingUpdate) (Ranking
 		return snapshot.Entries[i].BotID < snapshot.Entries[j].BotID
 	})
 	return snapshot, nil
+}
+
+func applyRankingPlacement(entry RankingEntry, update rankingUpdate, placement rankingPlacement) RankingEntry {
+	entry = normalizeRankingEntry(entry)
+	entry.BotID = placement.BotID
+	if strings.TrimSpace(placement.BotName) != "" {
+		entry.BotName = placement.BotName
+	}
+	entry.LastPlayerID = placement.PlayerID
+	entry.MatchesPlayed++
+	entry.PlacementCounts[placement.Place]++
+	if placement.Place == 1 {
+		entry.FirstPlaces++
+	}
+	entry.LastRunID = update.RunID
+	entry.LastMatchID = update.MatchID
+	entry.LastStatus = update.Status
+	return entry
 }
 
 func newRankingSnapshot(scope RankingScope) RankingSnapshot {

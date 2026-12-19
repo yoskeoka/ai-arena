@@ -159,6 +159,8 @@ same `match_id` に already completed な official run が存在しない場合�
 same `match_id` に already completed な official run が存在する場合、
 `rerun` により成功した completed run は自動で official になってはならない。
 official の切り替えは `correction/promote` の明示操作でだけ行う。
+Postgres ranking facts の集計では、切り替え後の official result だけが対象 match の寄与になる。
+過去 run の fact 補完と期間集計の扱いは ranking lifecycle 仕様に従う。
 
 ## Visibility
 

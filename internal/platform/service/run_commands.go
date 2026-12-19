@@ -70,7 +70,13 @@ func (s *RunCommandService) Rerun(ctx context.Context, runID string) (QueueRecor
 
 // Promote marks one completed run as the official run for its logical match.
 func (s *RunCommandService) Promote(ctx context.Context, runID string) (QueueRecord, error) {
-	target, err := s.queue.Promote(ctx, strings.TrimSpace(runID))
+	runID = strings.TrimSpace(runID)
+	if s.rankings != nil {
+		if err := s.rankings.prepareRankingFactPromotion(ctx, runID); err != nil {
+			return QueueRecord{}, err
+		}
+	}
+	target, err := s.queue.Promote(ctx, runID)
 	if err != nil {
 		return QueueRecord{}, err
 	}

@@ -44,7 +44,7 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 	}
 
 	subcommand := args[0]
-	if subcommand != "submit" && subcommand != "run-once" && subcommand != "submit-cancel" && subcommand != "list" && subcommand != "get" && subcommand != "read" && subcommand != "serve" && subcommand != "ranking-get" && subcommand != "ranking-recompute" && subcommand != "ranking-verify" && subcommand != "signup-invite-create" {
+	if usageFor(subcommand) == usageFor("") {
 		return fmt.Errorf("usage: %s", usageFor(""))
 	}
 
@@ -65,6 +65,8 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 		gameID                 string
 		gameVersion            string
 		rulesetVersion         string
+		rankingFrom            string
+		rankingUntil           string
 		inviteRole             string
 		inviteTTL              time.Duration
 	)
@@ -81,6 +83,10 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 	fs.StringVar(&gameID, "game-id", "", "ranking scope game id")
 	fs.StringVar(&gameVersion, "game-version", "", "ranking scope game version")
 	fs.StringVar(&rulesetVersion, "ruleset-version", "", "ranking scope ruleset version")
+	if subcommand == "ranking-facts-recompute" {
+		fs.StringVar(&rankingFrom, "from", "", "inclusive completion time in RFC 3339")
+		fs.StringVar(&rankingUntil, "until", "", "exclusive completion time in RFC 3339")
+	}
 	fs.StringVar(&inviteRole, "role", "operator", "signup invite role")
 	fs.DurationVar(&inviteTTL, "ttl", 24*time.Hour, "signup invite lifetime")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -141,6 +147,8 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 		return app.rankingRecompute(context.Background(), rankingScopeFromFlags(gameID, gameVersion, rulesetVersion), stdout)
 	case "ranking-verify":
 		return app.rankingVerify(context.Background(), rankingScopeFromFlags(gameID, gameVersion, rulesetVersion), stdout)
+	case "ranking-facts-recompute", "ranking-facts-backfill", "ranking-facts-verify":
+		return app.rankingFacts(context.Background(), subcommand, rankingScopeFromFlags(gameID, gameVersion, rulesetVersion), rankingFrom, rankingUntil, stdout)
 	}
 
 	if submissionPath == "" {
@@ -196,10 +204,14 @@ func usageFor(subcommand string) string {
 		return "arena-service ranking-recompute --game-id <id> --game-version <version> --ruleset-version <version> [--base-dir <dir>] [--postgres-dsn <dsn>]"
 	case "ranking-verify":
 		return "arena-service ranking-verify --game-id <id> --game-version <version> --ruleset-version <version> [--base-dir <dir>] [--postgres-dsn <dsn>]"
+	case "ranking-facts-recompute":
+		return "arena-service ranking-facts-recompute --game-id <id> --game-version <version> --ruleset-version <version> [--from <RFC3339> --until <RFC3339>] [--postgres-dsn <dsn>]"
+	case "ranking-facts-backfill", "ranking-facts-verify":
+		return "arena-service " + subcommand + " --game-id <id> --game-version <version> --ruleset-version <version> [--base-dir <dir>] [--postgres-dsn <dsn>]"
 	case "signup-invite-create":
 		return "arena-service signup-invite-create [--role <participant|developer|operator>] [--ttl <duration>] [--postgres-dsn <dsn>]"
 	default:
-		return "arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|signup-invite-create> ..."
+		return "arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create> ..."
 	}
 }
 
@@ -583,6 +595,43 @@ func (a *cliApp) rankingVerify(ctx context.Context, scope service.RankingScope, 
 		return err
 	}
 	return encodeJSON(stdout, verification)
+}
+
+func (a *cliApp) rankingFacts(ctx context.Context, command string, scope service.RankingScope, fromFlag, untilFlag string, stdout io.Writer) error {
+	switch command {
+	case "ranking-facts-backfill":
+		count, err := a.rankings.BackfillFacts(ctx, scope)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(stdout, struct {
+			BackfilledRuns int `json:"backfilled_runs"`
+		}{BackfilledRuns: count})
+	case "ranking-facts-verify":
+		verification, err := a.rankings.VerifyFacts(ctx, scope)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(stdout, verification)
+	default:
+		var from, until time.Time
+		if fromFlag != "" || untilFlag != "" {
+			var err error
+			from, err = time.Parse(time.RFC3339, fromFlag)
+			if err != nil || from.IsZero() {
+				return fmt.Errorf("--from requires a valid RFC 3339 completion time")
+			}
+			until, err = time.Parse(time.RFC3339, untilFlag)
+			if err != nil || until.IsZero() {
+				return fmt.Errorf("--until requires a valid RFC 3339 completion time")
+			}
+		}
+		snapshot, err := a.rankings.RecomputeFacts(ctx, scope, from, until)
+		if err != nil {
+			return err
+		}
+		return encodeJSON(stdout, snapshot)
+	}
 }
 
 func (a *cliApp) serve(ctx context.Context, listenAddr string, workerID string, pollInterval time.Duration, stderr io.Writer) error {

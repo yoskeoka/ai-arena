@@ -272,7 +272,7 @@ func newTestPostgresQueueStore(t *testing.T, ctx context.Context, dsn string, tr
 		t.Fatalf("NewPostgresQueueStore() error = %v", err)
 	}
 	if truncate {
-		if _, err := store.pool.Exec(ctx, "TRUNCATE service_queue_records RESTART IDENTITY;"); err != nil {
+		if _, err := store.pool.Exec(ctx, "TRUNCATE service_queue_records, ranking_placements RESTART IDENTITY;"); err != nil {
 			store.Close()
 			t.Fatalf("truncate postgres queue store: %v", err)
 		}

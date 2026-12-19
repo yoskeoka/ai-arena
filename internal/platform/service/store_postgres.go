@@ -212,6 +212,10 @@ func (s *PostgresQueueStore) RecoverExpired(ctx context.Context, now time.Time) 
 
 // Update replaces one existing record after validating the lifecycle transition.
 func (s *PostgresQueueStore) Update(ctx context.Context, next QueueRecord) error {
+	return s.update(ctx, next, nil)
+}
+
+func (s *PostgresQueueStore) update(ctx context.Context, next QueueRecord, ranking *rankingUpdate) error {
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("service: begin update tx: %w", err)
@@ -261,6 +265,12 @@ func (s *PostgresQueueStore) Update(ctx context.Context, next QueueRecord) error
 		SubmissionID:    next.Submission.RunID,
 	}); err != nil {
 		return fmt.Errorf("service: update queue record: %w", err)
+	}
+
+	if ranking != nil {
+		if err := replaceRankingPlacements(ctx, s.queries.WithTx(tx), *ranking); err != nil {
+			return err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {

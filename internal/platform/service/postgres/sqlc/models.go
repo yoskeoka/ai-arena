@@ -96,6 +96,15 @@ type PublicMatchState struct {
 	UpdatedAt            pgtype.Timestamptz
 }
 
+type RankingPlacement struct {
+	RunID          string
+	PlayerID       string
+	BotID          string
+	BotName        string
+	Place          int32
+	PlacementOrder int32
+}
+
 type ServiceQueueRecord struct {
 	SubmissionID    string
 	QueueOrder      int64

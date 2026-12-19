@@ -167,3 +167,21 @@ artifact lane は引き続き local filesystem を使う。
 
 deploy-shaped artifact verification を併用するときは、
 `docs/development/platform-service-object-storage.md` の `SeaweedFS` harness を組み合わせる。
+
+## Ranking Fact の初期取り込みと確認
+
+ranking fact の migration を適用した環境で、集計を使う scope ごとに初期取り込みを行う。
+過去の official run を読むには、サービスと同じ artifact backend を設定する。
+相対パスのローカル artifact を読む場合は、保存時の基準ディレクトリを `--base-dir` に指定する。
+
+```sh
+arena-service ranking-facts-backfill --game-id janken --game-version v1 --ruleset-version default
+arena-service ranking-facts-verify --game-id janken --game-version v1 --ruleset-version default
+arena-service ranking-facts-recompute --game-id janken --game-version v1 --ruleset-version default \
+  --from 2026-12-01T00:00:00Z --until 2027-01-01T00:00:00Z
+```
+
+verify の `matches` が `true` になるまで、返された `mismatched_run_ids` と対象 run の
+compact summary を確認する。取り込みが途中で失敗した場合は原因を解消し、同じ scope で再実行できる。
+期間指定を省略すると全期間を集計する。集計と補正の契約は
+`docs/specs/platform-service-ranking-lifecycle.md` を参照する。
