@@ -5,11 +5,12 @@ package service
 import (
 	"bytes"
 	"context"
-	"github.com/yoskeoka/ai-arena/internal/platform/game"
-	"github.com/yoskeoka/ai-arena/internal/platform/registry"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/yoskeoka/ai-arena/internal/platform/game"
+	"github.com/yoskeoka/ai-arena/internal/platform/registry"
 )
 
 type captureStore struct {
@@ -119,7 +120,7 @@ func TestCaptureReversi(t *testing.T) {
 	s := fixtureDecode[PublicStateResponse](t, state)
 	r := fixtureDecode[PublicReplayResponse](t, replay)
 	if !bytes.Equal(detail, get("")) || d.MatchID != sub.MatchID || s.MatchID != sub.MatchID || d.SelectedRunID != sub.RunID || s.SelectedRunID != sub.RunID ||
-		len(terminal.payload) == 0 || !bytes.Equal(terminal.payload, r.Payload) || s.Turn != states.last.Turn || len(s.PublicState) == 0 || !bytes.Equal(s.PublicState, states.last.PublicState) {
+		len(terminal.payload) == 0 || !bytes.Equal(terminal.payload, fixtureCompact(t, r.Payload)) || s.Turn != states.last.Turn || len(s.PublicState) == 0 || !bytes.Equal(fixtureCompact(t, s.PublicState), states.last.PublicState) {
 		t.Fatal("public response differs from captured run")
 	}
 	for name, b := range map[string][]byte{"detail": detail, "state": state, "replay": replay} {

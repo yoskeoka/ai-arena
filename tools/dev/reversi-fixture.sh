@@ -22,7 +22,7 @@ capture)
   CAPTURE_DIR="$tmp" go test -tags reversicapture ./internal/platform/service -run '^TestCaptureReversi$' -count=1
   cd "$tmp/public"
   jq --arg source "$release" --arg game "$game" --arg ai "$ai" --arg platform "$commit" --arg viewer "$viewer" \
-    --argjson hashes "$(sha256sum *.json | jq -Rn '[inputs|split("  ")|{key:.[1],value:.[0]}]|from_entries')" \
+    --argjson hashes "$(sha256sum -- *.json | jq -Rn '[inputs|split("  ")|{key:.[1],value:.[0]}]|from_entries')" \
     '{source:$source,release:"v1.1.0",game_zip_sha256:$game,rust_reference_ai_zip_sha256:$ai,
       seats:.participants,seed:"",ruleset:.game.ruleset_version,platform_commit:$platform,
       viewer_commit:$viewer,command:"make capture-reversi-fixture",match_id,selected_run_id,sha256:$hashes}' detail.json > manifest.json
