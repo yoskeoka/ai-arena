@@ -1,0 +1,708 @@
+{
+  "availability": "available",
+  "format": "reversi/replay",
+  "version": "1",
+  "payload": {
+    "board_size": 8,
+    "opening": [
+      {
+        "disc": "white",
+        "position": {
+          "col": 3,
+          "row": 3
+        }
+      },
+      {
+        "disc": "black",
+        "position": {
+          "col": 4,
+          "row": 3
+        }
+      },
+      {
+        "disc": "black",
+        "position": {
+          "col": 3,
+          "row": 4
+        }
+      },
+      {
+        "disc": "white",
+        "position": {
+          "col": 4,
+          "row": 4
+        }
+      }
+    ],
+    "ruleset": "standard",
+    "turns": [
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 4
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 5
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 2
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 4
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 5
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 5
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 5
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 5
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 7
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 7
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 3
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 6
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 7
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 3
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 3
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 2
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 1
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 3
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 1
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 3
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 1
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 0
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 1
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 0
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 0
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 4,
+            "row": 1
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 0
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 0
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 3
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 4
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 5,
+            "row": 5
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 6
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 2
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 2,
+            "row": 1
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 4
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 5
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 3,
+            "row": 7
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 5
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 1
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 7
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 0
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 7
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 7
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 7
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 6
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 1,
+            "row": 4
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 7,
+            "row": 0
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 0
+          }
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 6,
+            "row": 1
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      },
+      {
+        "action": {
+          "kind": "pass"
+        },
+        "color": "white",
+        "player_id": "p2"
+      },
+      {
+        "action": {
+          "kind": "place",
+          "position": {
+            "col": 0,
+            "row": 4
+          }
+        },
+        "color": "black",
+        "player_id": "p1"
+      }
+    ]
+  }
+}

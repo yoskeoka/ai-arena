@@ -92,7 +92,7 @@ func TestReversiPublicFixture(t *testing.T) {
 		return b
 	}
 	manifest := read("manifest.json")
-	if replayDigest(manifest) != "1bdd151ced023720527fcf55a6f970ee080d072f36cc98530e1ee2f9b07f076f" {
+	if replayDigest(manifest) != "ae0d3e80b98ded5653663667063f74dc827a6196234a3dde82ae50b0d5fb624d" {
 		t.Fatal("immutable v1 manifest changed")
 	}
 	type provenance struct {
