@@ -216,6 +216,11 @@ func buildRankingFactUpdate(submission MatchSubmission, summary artifacts.Result
 	if err != nil {
 		return nil, fmt.Errorf("service: build ranking facts for run %q: %w", submission.RunID, err)
 	}
+	for index, placement := range update.Placements {
+		if placement.Place > math.MaxInt32 || index > math.MaxInt32 {
+			return nil, fmt.Errorf("service: ranking placement out of range for run %q", update.RunID)
+		}
+	}
 	return &update, nil
 }
 

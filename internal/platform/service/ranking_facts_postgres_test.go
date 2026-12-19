@@ -186,3 +186,38 @@ func TestPostgresRankingFactWriteRollsBackCompletion(t *testing.T) {
 		t.Fatalf("retry completion: %v", err)
 	}
 }
+
+func TestPostgresWorkerKeepsCompletionWhenRankingInputIsInvalid(t *testing.T) {
+	ctx := context.Background()
+	queue := newTestPostgresQueueStore(t, ctx, postgresTestDSN(t), true)
+	submission := rankingTestSubmission("invalid-placement", "match", []SubmittedPlayer{
+		{PlayerID: "alpha", ArtifactRef: "artifact://alpha"},
+		{PlayerID: "beta", ArtifactRef: "artifact://beta"},
+	})
+	submission.OutputDir = t.TempDir()
+	if _, err := queue.Enqueue(ctx, submission); err != nil {
+		t.Fatal(err)
+	}
+	worker, err := NewWorker(queue, staticRunnerInvoker{result: ExecutionResult{
+		Record: rankingTestRecord(submission, []game.Placement{{PlayerID: "alpha", Place: 0}}),
+	}}, LocalTerminalPersister{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := worker.ProcessNext(ctx, "ranking-test-worker"); err == nil {
+		t.Fatal("ProcessNext accepted the invalid ranking input")
+	}
+	record, err := queue.Get(ctx, submission.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if record.State != StateCompleted || record.Terminal == nil || record.CompletedAt == nil {
+		t.Fatalf("completed result was lost: %+v", record)
+	}
+	if hasFacts, err := queue.queries.HasRankingPlacements(ctx, submission.RunID); err != nil || hasFacts {
+		t.Fatalf("invalid facts persisted: present = %t, err = %v", hasFacts, err)
+	}
+	if recovered, err := queue.RecoverExpired(ctx, time.Now().Add(24*time.Hour)); err != nil || recovered != 0 {
+		t.Fatalf("completed result was eligible for re-execution: recovered = %d, err = %v", recovered, err)
+	}
+}

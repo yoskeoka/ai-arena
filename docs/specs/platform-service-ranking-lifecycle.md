@@ -264,6 +264,8 @@ summary の match と scope は run metadata に一致しなければならな�
 stable bot identity がない旧 run、順位のない result、failed / canceled result からは fact を作らない。
 
 新しい run の fact は terminal artifact の保存後、completed への更新と同じ DB transaction で保存する。
+保存済み summary の順位や metadata が不正な場合、run は completed として保持し、
+fact の生成エラーを返す。このエラーで同じ run を自動再実行してはならない。
 rerun candidate の fact は保存できるが、集計は現在の official completed run だけを読む。
 correction では official selection を切り替えることで、対象 match の寄与全体を置き換える。
 過去の candidate を promote するときは、切り替え前に compact summary から必要な fact を補う。
