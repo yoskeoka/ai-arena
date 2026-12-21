@@ -82,7 +82,7 @@ function ProtectedOperatorRoute({ route, targetPath }: { route: OperatorRoute; t
 
   if (state === "loading") {
     return (
-      <section className="rounded-[28px] border border-black/10 bg-white/80 p-8 shadow-sm backdrop-blur">
+      <section className="rounded-[28px] border border-black/10 bg-white/80 p-8 shadow-xs backdrop-blur-sm">
         <p className="text-sm font-medium uppercase tracking-[0.2em] text-teal">Auth Check</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Checking session</h1>
         <p className="mt-3 text-sm text-black/70">The operator route waits for session confirmation before loading.</p>
@@ -92,7 +92,7 @@ function ProtectedOperatorRoute({ route, targetPath }: { route: OperatorRoute; t
 
   if (state === "error") {
     return (
-      <section className="rounded-[28px] border border-red-200 bg-red-50 p-8 shadow-sm">
+      <section className="rounded-[28px] border border-red-200 bg-red-50 p-8 shadow-xs">
         <p className="text-sm font-medium uppercase tracking-[0.2em] text-red-700">Auth Error</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-red-900">Session check failed</h1>
         <p className="mt-3 text-sm text-red-800">{error ?? "unknown error"}</p>
@@ -128,7 +128,7 @@ function OperatorRoutePage({ route, baseUrl }: { route: OperatorRoute; baseUrl: 
 
 function UnknownRoute({ pathname }: { pathname: string }) {
   return (
-    <section className="rounded-[28px] border border-black/10 bg-white/80 p-8 shadow-sm backdrop-blur">
+    <section className="rounded-[28px] border border-black/10 bg-white/80 p-8 shadow-xs backdrop-blur-sm">
       <p className="text-sm font-medium uppercase tracking-[0.2em] text-teal">Unknown Route</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">No page is registered for this path.</h1>
       <p className="mt-3 text-sm text-black/70">

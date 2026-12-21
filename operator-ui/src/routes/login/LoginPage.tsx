@@ -51,7 +51,7 @@ export function LoginPage() {
   const localOIDCLoginHref = client.localOIDCLoginURL(oauthReturn, inviteToken);
 
   return (
-    <section className="rounded-[32px] border border-black/10 bg-white/85 p-8 shadow-sm backdrop-blur">
+    <section className="rounded-[32px] border border-black/10 bg-white/85 p-8 shadow-xs backdrop-blur-sm">
       <p className="text-sm font-medium uppercase tracking-[0.2em] text-teal">Operator Login</p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight">Sign in with GitHub</h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-black/70">

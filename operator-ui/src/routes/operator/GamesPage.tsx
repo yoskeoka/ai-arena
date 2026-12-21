@@ -96,7 +96,7 @@ export function GamesPage({ baseUrl }: GamesPageProps) {
             <span className="font-medium text-black/70">Game bundle ZIP</span>
             <input
               aria-label="Game bundle ZIP"
-              className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-sm"
+              className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-xs"
               type="file"
               accept=".zip,application/zip"
               onChange={(event) => {

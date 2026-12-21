@@ -22,7 +22,7 @@ export function Panel({
   testId: string;
 }) {
   return (
-    <section className="rounded-[28px] border border-black/10 bg-white/75 p-5 shadow-sm backdrop-blur" data-testid={testId}>
+    <section className="rounded-[28px] border border-black/10 bg-white/75 p-5 shadow-xs backdrop-blur-sm" data-testid={testId}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">{title}</h2>
