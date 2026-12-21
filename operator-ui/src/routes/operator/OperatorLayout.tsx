@@ -15,7 +15,7 @@ type OperatorLayoutProps = {
 export function OperatorLayout({ route, baseUrl, onBaseUrlChange, principal, onLogout, children }: OperatorLayoutProps) {
   return (
     <>
-      <header className="overflow-hidden rounded-[28px] border border-black/10 bg-white/80 shadow-sm backdrop-blur">
+      <header className="overflow-hidden rounded-[28px] border border-black/10 bg-white/80 shadow-xs backdrop-blur-sm">
         <div className="border-b border-black/10 px-6 py-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="space-y-2">
@@ -29,7 +29,7 @@ export function OperatorLayout({ route, baseUrl, onBaseUrlChange, principal, onL
               <label className="flex flex-col gap-2">
                 <span className="font-medium text-black/70">Operator API base URL</span>
                 <input
-                  className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-sm outline-none transition focus:border-accent"
+                  className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-xs outline-hidden transition focus:border-accent"
                   value={baseUrl}
                   onChange={(event) => onBaseUrlChange(event.target.value)}
                   placeholder="Leave blank for local Vite proxy, or set https://ai-arena-service.onrender.com"

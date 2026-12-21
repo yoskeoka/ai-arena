@@ -47,6 +47,7 @@ first landing の operator UI は `Cloudflare Pages` から配信する static a
 この surface は broader frontend の `operator` page family に属する shallow route family として扱う。
 
 - rendering は browser 上の client-side application で完結してよい
+- 静的配布物には、operator UI の画面表示に必要なスタイルシートを含める
 - data fetch は operator-facing HTTP API へ直接行う
 - route page と shared hook は handwritten DTO / handwritten path assembly を source-of-truth にしてはならず、operator route family 向けに emit された TypeSpec-generated contract を使わなければならない
 - OpenAPI とクライアントは、通信契約の正本である `typespec/main.tsp` とその参照先から再生成できなければならない。生成されたクライアントは operator UI の strict TypeScript 設定で利用できなければならない

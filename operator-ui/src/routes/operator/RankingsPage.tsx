@@ -252,7 +252,7 @@ function TextField({
     <label className="flex flex-col gap-2 text-sm">
       <span className="font-medium text-black/70">{label}</span>
       <input
-        className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-sm outline-none transition focus:border-accent"
+        className="rounded-2xl border border-black/15 bg-white px-4 py-3 shadow-xs outline-hidden transition focus:border-accent"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         required={required}

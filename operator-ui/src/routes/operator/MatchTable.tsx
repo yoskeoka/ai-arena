@@ -26,7 +26,7 @@ export function MatchTable({
             type="button"
             onClick={() => onSelect(item)}
             data-testid={`match-row-${item.runId}`}
-            className={`w-full rounded-3xl border p-4 text-left shadow-sm transition ${
+            className={`w-full rounded-3xl border p-4 text-left shadow-xs transition ${
               selected ? "border-accent bg-accent/10" : "border-black/10 bg-paper hover:border-black/25"
             }`}
           >
