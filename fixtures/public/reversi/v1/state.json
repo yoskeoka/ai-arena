@@ -1,0 +1,118 @@
+{
+  "match_id": "reversi-standard",
+  "selected_run_id": "run-32fc16a3-47f3-414f-a999-41dca13103de",
+  "game": {
+    "game_id": "reversi",
+    "game_version": "1.1.0",
+    "ruleset_version": "standard"
+  },
+  "lifecycle_state": "completed",
+  "participants": [
+    {
+      "player_id": "p1",
+      "display_name": "Reference 1",
+      "ai_submission_id": "ai-1"
+    },
+    {
+      "player_id": "p2",
+      "display_name": "Reference 2",
+      "ai_submission_id": "ai-2"
+    }
+  ],
+  "completed_at": "2026-12-19T17:01:53.246429972Z",
+  "availability": "available",
+  "state_version": 62,
+  "turn": 62,
+  "public_state": {
+    "board": [
+      [
+        "black",
+        "black",
+        "black",
+        "black",
+        "black",
+        "black",
+        "white",
+        "black"
+      ],
+      [
+        "black",
+        "black",
+        "white",
+        "white",
+        "black",
+        "black",
+        "black",
+        "black"
+      ],
+      [
+        "black",
+        "white",
+        "black",
+        "white",
+        "white",
+        "black",
+        "black",
+        "black"
+      ],
+      [
+        "black",
+        "black",
+        "white",
+        "white",
+        "black",
+        "white",
+        "black",
+        "black"
+      ],
+      [
+        "black",
+        "black",
+        "black",
+        "black",
+        "black",
+        "black",
+        "black",
+        "black"
+      ],
+      [
+        "white",
+        "white",
+        "white",
+        "white",
+        "white",
+        "black",
+        "black",
+        "black"
+      ],
+      [
+        "white",
+        "white",
+        "white",
+        "white",
+        "black",
+        "black",
+        "black",
+        "black"
+      ],
+      [
+        "white",
+        "white",
+        "white",
+        "white",
+        "white",
+        "white",
+        "white",
+        "black"
+      ]
+    ],
+    "completed": true,
+    "current_player": null,
+    "scores": {
+      "black": 39,
+      "white": 25
+    },
+    "turn": 62
+  },
+  "retry_after_ms": 0
+}
