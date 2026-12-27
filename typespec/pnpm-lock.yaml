@@ -24,8 +24,8 @@ importers:
         specifier: 0.89.0
         version: 0.89.0(@typespec/compiler@1.19.0(@types/node@26.6.12))(@typespec/http@1.19.0(@typespec/compiler@1.19.0(@types/node@26.6.12)))
       prettier:
-        specifier: 3.9.4
-        version: 3.9.4
+        specifier: 3.10.3
+        version: 3.10.3
 
 packages:
 
@@ -379,13 +379,8 @@ packages:
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
-  prettier@3.10.2:
-    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
-    engines: {node: '>=14'}
-    hasBin: true
-
-  prettier@3.9.4:
-    resolution: {integrity: sha512-yWG/o/4oJfo036EKAfK6ACAoDOfHeRHx4tuxkfBZiauURiaSmYwlpOr5LQqKtIkRD2z1PLteme2WoxEnj4tHTg==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -673,7 +668,7 @@ snapshots:
       is-unicode-supported: 2.1.0
       mustache: 4.2.0
       picocolors: 1.1.1
-      prettier: 3.10.2
+      prettier: 3.10.3
       semver: 7.8.6
       tar: 8.1.7
       temporal-polyfill: 1.0.9
@@ -700,7 +695,7 @@ snapshots:
       '@typespec/http': 1.19.0(@typespec/compiler@1.19.0(@types/node@26.6.12))
       '@typespec/http-client': 0.17.2(@alloy-js/core@0.26.0)(@alloy-js/typescript@0.26.0)(@typespec/compiler@1.19.0(@types/node@26.6.12))(@typespec/emitter-framework@0.23.0(@alloy-js/core@0.26.0)(@alloy-js/typescript@0.26.0)(@typespec/compiler@1.19.0(@types/node@26.6.12)))(@typespec/http@1.19.0(@typespec/compiler@1.19.0(@types/node@26.6.12)))
       '@typespec/rest': 0.89.0(@typespec/compiler@1.19.0(@types/node@26.6.12))(@typespec/http@1.19.0(@typespec/compiler@1.19.0(@types/node@26.6.12)))
-      prettier: 3.10.2
+      prettier: 3.10.3
     transitivePeerDependencies:
       - '@alloy-js/csharp'
       - '@alloy-js/python'
@@ -834,9 +829,7 @@ snapshots:
 
   picocolors@1.1.1: {}
 
-  prettier@3.10.2: {}
-
-  prettier@3.9.4: {}
+  prettier@3.10.3: {}
 
   require-from-string@2.0.2: {}
 
