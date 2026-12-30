@@ -11,6 +11,6 @@
     "@typespec/http-client-js": "0.16.5",
     "@typespec/openapi3": "1.19.0",
     "@typespec/rest": "0.89.0",
-    "prettier": "3.9.4"
+    "prettier": "3.10.3"
   }
 }
