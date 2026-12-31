@@ -7,6 +7,7 @@ CREATE TABLE service_queue_records (
     official BOOLEAN NOT NULL DEFAULT FALSE,
     game_id TEXT NOT NULL,
     game_version TEXT NOT NULL,
+    game_artifact_id TEXT,
     ruleset_version TEXT NOT NULL,
     players_json JSONB NOT NULL,
     output_dir TEXT NOT NULL,

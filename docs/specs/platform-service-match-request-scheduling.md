@@ -128,6 +128,12 @@ scheduled 後の `run` だけを保存してよい。
 `source` や `source_id` の違いを durable に持つ必要がある場合は、
 queue record ではなく request visibility 側で扱ってよい。
 
+## Reversi 固定対戦バッチ
+
+運営担当者は、Reversi の Standard または XOT Large の一つの scope、期待する正確なゲーム版、同じ scope で対戦可能な異なる ready bot 2〜4 件、実行回のラベルを指定する。準備では active release と適格性を確認し、ゲーム bundle と bot の ID、名称、admitted revision、bundle を固定した対戦表を出力する。準備はキューへ書き込まない。対戦表は bot ID 順に作り、すべての組で黒白を交換した 2 試合を行う。XOT Large の開始局面は試合ごとにゲーム側が選ぶ。
+
+担当者は対戦表とバッチ ID を確認し、先のバッチが終端状態に達してから投入する。投入は保存済みの対戦表と確認済み ID を受け取り、全試合の形式と固定 bundle の適合を検証してから、既存の永続キューへ初回 run を登録する。バッチの内容から同じバッチ ID、logical match ID、初回 run ID を再現できる。登録途中の失敗時には登録済みと未登録を返す。同時投入や再投入では既存 run の固定情報を照合し、一致する run を再利用する。現在の active release、bot revision、run の状態、公式採用の状態によって再開結果は変わらない。失敗した run の再実行は既存の retry に従う。
+
 ## Retry / Rerun / Correction
 
 request 作成後の follow-up 操作は、initial scheduling とは別 lifecycle として扱う。

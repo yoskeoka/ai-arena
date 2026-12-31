@@ -1,9 +1,10 @@
-// Command arena-service validates and queues one match submission via the service skeleton.
+// Command arena-service runs and administers the arena service.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -69,6 +70,11 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 		rankingUntil           string
 		inviteRole             string
 		inviteTTL              time.Duration
+		batchScopeID           string
+		batchLabel             string
+		batchBotIDs            string
+		batchPath              string
+		batchID                string
 	)
 	fs.StringVar(&submissionPath, "submission", "", "submission JSON path or - for stdin")
 	fs.StringVar(&runID, "run-id", "", "run id for get/read")
@@ -87,6 +93,15 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 		fs.StringVar(&rankingFrom, "from", "", "inclusive completion time in RFC 3339")
 		fs.StringVar(&rankingUntil, "until", "", "exclusive completion time in RFC 3339")
 	}
+	if subcommand == "reversi-batch-prepare" {
+		fs.StringVar(&batchScopeID, "scope-id", "", "registered Reversi scope ID")
+		fs.StringVar(&batchLabel, "label", "", "execution label")
+		fs.StringVar(&batchBotIDs, "bot-ids", "", "comma-separated roster of 2 to 4 bot IDs")
+	}
+	if subcommand == "reversi-batch-submit" {
+		fs.StringVar(&batchPath, "batch", "", "saved batch JSON path")
+		fs.StringVar(&batchID, "batch-id", "", "confirmed batch ID")
+	}
 	fs.StringVar(&inviteRole, "role", "operator", "signup invite role")
 	fs.DurationVar(&inviteTTL, "ttl", 24*time.Hour, "signup invite lifetime")
 	if err := fs.Parse(args[1:]); err != nil {
@@ -102,6 +117,9 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 	baseDir = filepath.Clean(baseDir)
 	if postgresDSN == "" {
 		postgresDSN = strings.TrimSpace(os.Getenv("ARENA_SERVICE_POSTGRES_DSN"))
+	}
+	if (subcommand == "reversi-batch-prepare" || subcommand == "reversi-batch-submit") && postgresDSN == "" {
+		return fmt.Errorf("service: Reversi batches require PostgreSQL (--postgres-dsn or ARENA_SERVICE_POSTGRES_DSN)")
 	}
 	artifactRuntime, err := loadArtifactRuntimeFromEnv()
 	if err != nil {
@@ -124,6 +142,26 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 	}
 
 	switch subcommand {
+	case "reversi-batch-prepare":
+		batch, err := app.requests.PrepareReversiBatch(context.Background(), batchScopeID, gameVersion, batchLabel, strings.Split(batchBotIDs, ","))
+		if err != nil {
+			return err
+		}
+		if err := encodeJSON(stdout, batch); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(stderr, batch.ID())
+		return err
+	case "reversi-batch-submit":
+		batch, err := loadReversiBatch(batchPath)
+		if err != nil {
+			return err
+		}
+		result, err := app.requests.SubmitReversiBatch(context.Background(), batch, batchID)
+		if result.BatchID != "" {
+			return errors.Join(err, encodeJSON(stdout, result))
+		}
+		return err
 	case "list":
 		return app.list(context.Background(), stdout)
 	case "get":
@@ -182,6 +220,28 @@ func runWithFactory(args []string, stdout, stderr io.Writer, factory cliAppFacto
 	return encodeRecord(stdout, record)
 }
 
+func loadReversiBatch(path string) (service.ReversiBatch, error) {
+	var batch service.ReversiBatch
+	if path == "" {
+		return batch, fmt.Errorf("--batch is required")
+	}
+	// #nosec G304 -- the operator explicitly chooses the local batch file.
+	file, err := os.Open(path)
+	if err != nil {
+		return batch, err
+	}
+	defer file.Close()
+	decoder := json.NewDecoder(file)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&batch); err != nil {
+		return batch, fmt.Errorf("decode Reversi batch: %w", err)
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return batch, fmt.Errorf("expected one Reversi batch JSON document")
+	}
+	return batch, nil
+}
+
 func usageFor(subcommand string) string {
 	switch subcommand {
 	case "run-once":
@@ -208,10 +268,14 @@ func usageFor(subcommand string) string {
 		return "arena-service ranking-facts-recompute --game-id <id> --game-version <version> --ruleset-version <version> [--from <RFC3339> --until <RFC3339>] [--postgres-dsn <dsn>]"
 	case "ranking-facts-backfill", "ranking-facts-verify":
 		return "arena-service " + subcommand + " --game-id <id> --game-version <version> --ruleset-version <version> [--base-dir <dir>] [--postgres-dsn <dsn>]"
+	case "reversi-batch-prepare":
+		return "arena-service reversi-batch-prepare --scope-id <id> --game-version <version> --label <label> --bot-ids <id,id,...>"
+	case "reversi-batch-submit":
+		return "arena-service reversi-batch-submit --batch <path> --batch-id <id>"
 	case "signup-invite-create":
 		return "arena-service signup-invite-create [--role <participant|developer|operator>] [--ttl <duration>] [--postgres-dsn <dsn>]"
 	default:
-		return "arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create> ..."
+		return "arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create|reversi-batch-prepare|reversi-batch-submit> ..."
 	}
 }
 

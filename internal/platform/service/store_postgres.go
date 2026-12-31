@@ -106,6 +106,7 @@ func (s *PostgresQueueStore) Enqueue(ctx context.Context, submission MatchSubmis
 		Official:       submission.Official,
 		GameID:         submission.Game.GameID,
 		GameVersion:    submission.Game.GameVersion,
+		GameArtifactID: textValue(submission.GameArtifactID),
 		RulesetVersion: submission.Game.RulesetVersion,
 		PlayersJson:    playersJSON,
 		OutputDir:      submission.OutputDir,
@@ -160,6 +161,7 @@ func (s *PostgresQueueStore) Claim(ctx context.Context, workerID string) (QueueR
 		row.Official,
 		row.GameID,
 		row.GameVersion,
+		row.GameArtifactID,
 		row.RulesetVersion,
 		row.PlayersJson,
 		row.OutputDir,
@@ -253,6 +255,7 @@ func (s *PostgresQueueStore) update(ctx context.Context, next QueueRecord, ranki
 		Official:        next.Submission.Official,
 		GameID:          next.Submission.Game.GameID,
 		GameVersion:     next.Submission.Game.GameVersion,
+		GameArtifactID:  textValue(next.Submission.GameArtifactID),
 		RulesetVersion:  next.Submission.Game.RulesetVersion,
 		PlayersJson:     playersJSON,
 		OutputDir:       next.Submission.OutputDir,
@@ -363,6 +366,7 @@ func (s *PostgresQueueStore) List(ctx context.Context) ([]QueueRecord, error) {
 			row.Official,
 			row.GameID,
 			row.GameVersion,
+			row.GameArtifactID,
 			row.RulesetVersion,
 			row.PlayersJson,
 			row.OutputDir,
@@ -408,6 +412,7 @@ func (s *PostgresQueueStore) loadRecordTx(ctx context.Context, tx pgx.Tx, runID 
 				row.Official,
 				row.GameID,
 				row.GameVersion,
+				row.GameArtifactID,
 				row.RulesetVersion,
 				row.PlayersJson,
 				row.OutputDir,
@@ -433,6 +438,7 @@ func (s *PostgresQueueStore) loadRecordTx(ctx context.Context, tx pgx.Tx, runID 
 				row.Official,
 				row.GameID,
 				row.GameVersion,
+				row.GameArtifactID,
 				row.RulesetVersion,
 				row.PlayersJson,
 				row.OutputDir,
@@ -463,6 +469,7 @@ func queueRecordFromFields(
 	official bool,
 	gameID string,
 	gameVersion string,
+	gameArtifactID pgtype.Text,
 	rulesetVersion string,
 	playersJSON []byte,
 	outputDir string,
@@ -496,6 +503,7 @@ func queueRecordFromFields(
 	}
 	record.Submission.Game.GameID = gameID
 	record.Submission.Game.GameVersion = gameVersion
+	record.Submission.GameArtifactID = gameArtifactID.String
 	record.Submission.Game.RulesetVersion = rulesetVersion
 
 	if workerID.Valid && strings.TrimSpace(workerID.String) != "" && leaseDeadline.Valid && lastHeartbeatAt.Valid {

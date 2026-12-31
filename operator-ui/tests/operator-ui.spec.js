@@ -114,3 +114,54 @@ test("Requests keeps matches that still need follow-up", async ({ page }) => {
   await expect(requests.getByTestId("request-row-rerun")).toBeVisible();
   await expect(requests.getByTestId("request-row-official")).toHaveCount(0);
 });
+
+test("Rankings stays on the selected Reversi ruleset when a previous response arrives late", async ({ page }) => {
+  const scope = { game_id: "reversi", game_version: "1.2.0" };
+  const completed = (ruleset) => ({
+    ...scope, ruleset_version: ruleset, lifecycle_state: "completed", official: true,
+    match_id: `match-${ruleset}`, run_id: `run-${ruleset}`, attempt_count: 1,
+  });
+  await page.route("**/api/v1/matches/completed", (route) => route.fulfill({
+    json: { items: [completed("standard"), completed("standard-xot-large")] },
+  }));
+
+  let releaseStandard;
+  const standardGate = new Promise((resolve) => { releaseStandard = resolve; });
+  await page.route("**/api/v1/rankings?**", async (route) => {
+    const ruleset = new URL(route.request().url()).searchParams.get("ruleset_version");
+    if (ruleset === "standard") await standardGate;
+    if (ruleset === "unplayed") {
+      await route.fulfill({ status: 404, json: { error: "snapshot not found" } });
+      return;
+    }
+    await route.fulfill({
+      json: { locator: `snapshot-${ruleset}`, snapshot: {
+        scope: { ...scope, ruleset_version: ruleset },
+        completed_matches: 2, last_applied_run_id: `run-${ruleset}`, entries: [],
+      } },
+    });
+  });
+
+  await page.goto("/operator/rankings");
+  const standard = page.getByRole("button", { name: "reversi@1.2.0 / standard", exact: true });
+  const xot = page.getByRole("button", { name: "reversi@1.2.0 / standard-xot-large", exact: true });
+  const standardRequest = page.waitForRequest((request) => new URL(request.url()).searchParams.get("ruleset_version") === "standard");
+  await standard.click();
+  await standardRequest;
+  await xot.click();
+  const snapshot = page.getByTestId("operator-panel-rankings");
+  const history = page.getByTestId("ranking-completed-match-history");
+  await expect(snapshot.getByText("1.2.0 / standard-xot-large", { exact: true })).toBeVisible();
+  const late = page.waitForResponse((response) => new URL(response.url()).searchParams.get("ruleset_version") === "standard");
+  releaseStandard();
+  await (await late).finished();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(snapshot.getByText("1.2.0 / standard-xot-large", { exact: true })).toBeVisible();
+  await expect(history.getByTestId("ranking-completed-match-match-standard-xot-large")).toBeVisible();
+  await expect(history.getByTestId("ranking-completed-match-match-standard")).toHaveCount(0);
+
+  await page.getByLabel("Ruleset Version").fill("unplayed");
+  await page.getByRole("button", { name: "Load ranking snapshot" }).click();
+  await expect(history.getByText("No completed official matches for this scope yet.")).toBeVisible();
+  await expect(snapshot.getByText("1.2.0 / standard-xot-large", { exact: true })).toHaveCount(0);
+});

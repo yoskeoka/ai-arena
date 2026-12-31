@@ -135,6 +135,8 @@ first lifecycle では season / division / queue lane / owner ごとの分割を
 同じ scope に属する official completed run は、
 queue order ではなく official adoption 後の durable set として 1 本の aggregate へ畳み込む。
 
+同じ Reversi ゲーム版の Standard と XOT Large は別 scope として集計する。各 scope の all-time 集計には、過去バッチ、手動対戦、同じ bot の旧 revision の公式結果も含まれる。バッチの結果は、投入時に返された logical match ID を公式対戦履歴と照合する。
+
 ## Durable Snapshot
 
 ranking snapshot は per-run compact view ではなく、
