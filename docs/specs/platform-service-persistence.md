@@ -66,6 +66,8 @@ request acceptance が競合しても、1 run 内で bot revision / artifact dig
 retry / rerun は parent run の snapshot を再利用し、後から active release や active revision を
 再解決してはならない。
 
+登録時にゲーム bundle の digest が指定された run は、キューで digest を保持し、実行と retry でその bundle を使用する。digest が保存されていない既存 run は従来のゲーム解決に従う。
+
 ## 状態遷移と durability
 
 - `enqueue` は validation 済み submission を queued record として保存しなければならない

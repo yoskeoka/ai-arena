@@ -52,6 +52,7 @@ RETURNING
     records.official,
     records.game_id,
     records.game_version,
+    records.game_artifact_id,
     records.ruleset_version,
     records.players_json,
     records.output_dir,
@@ -80,6 +81,7 @@ type ClaimNextQueueRecordRow struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string
@@ -109,6 +111,7 @@ func (q *Queries) ClaimNextQueueRecord(ctx context.Context, arg ClaimNextQueueRe
 		&i.Official,
 		&i.GameID,
 		&i.GameVersion,
+		&i.GameArtifactID,
 		&i.RulesetVersion,
 		&i.PlayersJson,
 		&i.OutputDir,
@@ -132,6 +135,7 @@ INSERT INTO service_queue_records (
     official,
     game_id,
     game_version,
+    game_artifact_id,
     ruleset_version,
     players_json,
     output_dir,
@@ -150,7 +154,8 @@ VALUES (
     $9,
     $10,
     $11,
-    $12
+    $12,
+    $13
 )
 `
 
@@ -162,6 +167,7 @@ type CreateQueueRecordParams struct {
 	Official       bool
 	GameID         string
 	GameVersion    string
+	GameArtifactID pgtype.Text
 	RulesetVersion string
 	PlayersJson    []byte
 	OutputDir      string
@@ -178,6 +184,7 @@ func (q *Queries) CreateQueueRecord(ctx context.Context, arg CreateQueueRecordPa
 		arg.Official,
 		arg.GameID,
 		arg.GameVersion,
+		arg.GameArtifactID,
 		arg.RulesetVersion,
 		arg.PlayersJson,
 		arg.OutputDir,
@@ -231,6 +238,7 @@ SELECT
     official,
     game_id,
     game_version,
+    game_artifact_id,
     ruleset_version,
     players_json,
     output_dir,
@@ -253,6 +261,7 @@ type GetQueueRecordRow struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string
@@ -276,6 +285,7 @@ func (q *Queries) GetQueueRecord(ctx context.Context, submissionID string) (GetQ
 		&i.Official,
 		&i.GameID,
 		&i.GameVersion,
+		&i.GameArtifactID,
 		&i.RulesetVersion,
 		&i.PlayersJson,
 		&i.OutputDir,
@@ -299,6 +309,7 @@ SELECT
     official,
     game_id,
     game_version,
+    game_artifact_id,
     ruleset_version,
     players_json,
     output_dir,
@@ -322,6 +333,7 @@ type GetQueueRecordForUpdateRow struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string
@@ -345,6 +357,7 @@ func (q *Queries) GetQueueRecordForUpdate(ctx context.Context, submissionID stri
 		&i.Official,
 		&i.GameID,
 		&i.GameVersion,
+		&i.GameArtifactID,
 		&i.RulesetVersion,
 		&i.PlayersJson,
 		&i.OutputDir,
@@ -510,6 +523,7 @@ SELECT
     official,
     game_id,
     game_version,
+    game_artifact_id,
     ruleset_version,
     players_json,
     output_dir,
@@ -532,6 +546,7 @@ type ListQueueRecordsRow struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string
@@ -561,6 +576,7 @@ func (q *Queries) ListQueueRecords(ctx context.Context) ([]ListQueueRecordsRow, 
 			&i.Official,
 			&i.GameID,
 			&i.GameVersion,
+			&i.GameArtifactID,
 			&i.RulesetVersion,
 			&i.PlayersJson,
 			&i.OutputDir,
@@ -646,21 +662,22 @@ SET
     official = $4,
     game_id = $5,
     game_version = $6,
-    ruleset_version = $7,
-    players_json = $8,
-    output_dir = $9,
-    attempt_count = $10,
-    state = $11,
-    worker_id = $12,
-    lease_deadline = $13,
-    last_heartbeat_at = $14,
-    terminal_json = $15,
+    game_artifact_id = $7,
+    ruleset_version = $8,
+    players_json = $9,
+    output_dir = $10,
+    attempt_count = $11,
+    state = $12,
+    worker_id = $13,
+    lease_deadline = $14,
+    last_heartbeat_at = $15,
+    terminal_json = $16,
     completed_at = CASE
-        WHEN $11 = 'completed' AND completed_at IS NULL THEN NOW()
+        WHEN $12 = 'completed' AND completed_at IS NULL THEN NOW()
         ELSE completed_at
     END,
     updated_at = NOW()
-WHERE submission_id = $16
+WHERE submission_id = $17
 `
 
 type UpdateQueueRecordParams struct {
@@ -670,6 +687,7 @@ type UpdateQueueRecordParams struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string
@@ -690,6 +708,7 @@ func (q *Queries) UpdateQueueRecord(ctx context.Context, arg UpdateQueueRecordPa
 		arg.Official,
 		arg.GameID,
 		arg.GameVersion,
+		arg.GameArtifactID,
 		arg.RulesetVersion,
 		arg.PlayersJson,
 		arg.OutputDir,

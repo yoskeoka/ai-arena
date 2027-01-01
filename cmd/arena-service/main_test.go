@@ -167,7 +167,7 @@ func TestRunWithoutSubcommandShowsTopLevelUsage(t *testing.T) {
 	if err == nil {
 		t.Fatal("run() returned nil error")
 	}
-	want := "usage: arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create> ..."
+	want := "usage: arena-service <submit|run-once|submit-cancel|list|get|read|serve|ranking-get|ranking-recompute|ranking-verify|ranking-facts-recompute|ranking-facts-backfill|ranking-facts-verify|signup-invite-create|reversi-batch-prepare|reversi-batch-submit> ..."
 	if err.Error() != want {
 		t.Fatalf("error = %q, want %q", err.Error(), want)
 	}

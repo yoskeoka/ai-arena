@@ -114,6 +114,7 @@ type ServiceQueueRecord struct {
 	Official        bool
 	GameID          string
 	GameVersion     string
+	GameArtifactID  pgtype.Text
 	RulesetVersion  string
 	PlayersJson     []byte
 	OutputDir       string

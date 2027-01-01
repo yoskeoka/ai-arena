@@ -19,6 +19,7 @@ func TestPostgresQueueStoreSharesQueueAcrossInstances(t *testing.T) {
 	submission1 := testSubmission(repoJoin(t, "testdata/ai/janken/janken-rock-ai"))
 	submission1.RunID = "run-pg-1"
 	submission1.MatchID = "match-pg-1"
+	submission1.GameArtifactID = "game-digest-pg-1"
 	submission1.Players[0].BotID = "bot-pg-1"
 	submission1.Players[0].AISubmissionID = "revision-pg-1"
 	submission1.Players[0].ArtifactID = "digest-pg-1"
@@ -45,6 +46,9 @@ func TestPostgresQueueStoreSharesQueueAcrossInstances(t *testing.T) {
 	if record.Lease == nil || record.Lease.WorkerID != "worker-1" {
 		t.Fatalf("Claim() lease = %+v, want worker-1", record.Lease)
 	}
+	if record.Submission.GameArtifactID != submission1.GameArtifactID {
+		t.Fatalf("claimed game digest = %q, want %q", record.Submission.GameArtifactID, submission1.GameArtifactID)
+	}
 	record.State = StateRunning
 	if err := store2.Update(ctx, record); err != nil {
 		t.Fatalf("Update(running) error = %v", err)
@@ -70,6 +74,9 @@ func TestPostgresQueueStoreSharesQueueAcrossInstances(t *testing.T) {
 	loaded, err := store3.loadRecord(ctx, submission1.RunID)
 	if err != nil {
 		t.Fatalf("loadRecord() error = %v", err)
+	}
+	if loaded.Submission.GameArtifactID != submission1.GameArtifactID {
+		t.Fatalf("reloaded game digest = %q, want %q", loaded.Submission.GameArtifactID, submission1.GameArtifactID)
 	}
 	if loaded.State != StateCompleted {
 		t.Fatalf("loaded.State = %q, want %q", loaded.State, StateCompleted)
@@ -104,6 +111,9 @@ func TestPostgresQueueStoreSharesQueueAcrossInstances(t *testing.T) {
 	}
 	if next.Submission.RunID != submission2.RunID {
 		t.Fatalf("Claim(second) run_id = %q, want %q", next.Submission.RunID, submission2.RunID)
+	}
+	if next.Submission.GameArtifactID != "" {
+		t.Fatalf("legacy game digest = %q, want empty", next.Submission.GameArtifactID)
 	}
 	if next.CompletedAt != nil {
 		t.Fatalf("queued legacy CompletedAt = %v, want nil", next.CompletedAt)
@@ -289,4 +299,49 @@ func postgresTestDSN(t *testing.T) string {
 		t.Skip("AI_ARENA_PG_TEST_DSN is not set")
 	}
 	return dsn
+}
+
+func TestPostgresRetryPreservesFrozenBundleIDs(t *testing.T) {
+	ctx := context.Background()
+	dsn := postgresTestDSN(t)
+	first := newTestPostgresQueueStore(t, ctx, dsn, true)
+	submission := testSubmission(repoJoin(t, "testdata/ai/janken/janken-rock-ai"))
+	submission.GameArtifactID = "pinned-game"
+	submission.Players[0].ArtifactID = "pinned-ai"
+	submission.Players[0].AISubmissionID = "pinned-revision"
+	if _, err := first.Enqueue(ctx, submission); err != nil {
+		t.Fatal(err)
+	}
+	record, err := first.Claim(ctx, "test-worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []LifecycleState{StateRunning, StateFailed} {
+		record.State = state
+		if err := first.Update(ctx, record); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first.Close()
+
+	reopened := newTestPostgresQueueStore(t, ctx, dsn, false)
+	commands, err := NewCommandService(reopened, acceptingValidator{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs, err := NewRunCommandService(commands, reopened, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := runs.Retry(ctx, submission.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err = reopened.Get(ctx, retry.Submission.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retry.Submission.GameArtifactID != submission.GameArtifactID || retry.Submission.Players[0] != submission.Players[0] {
+		t.Fatalf("persisted retry lost frozen input: %+v", retry.Submission)
+	}
 }

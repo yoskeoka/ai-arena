@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { OperatorApiClient, RankingScope, ResultListItem, StoredRankingSnapshot } from "../../lib/operatorApiClient";
 import { Panel } from "../../shared/ui/Panel";
@@ -18,6 +18,15 @@ export function RankingsPage({ baseUrl }: RankingsPageProps) {
   const [snapshot, setSnapshot] = useState<StoredRankingSnapshot>();
   const [snapshotState, setSnapshotState] = useState<LoadState>("idle");
   const [snapshotError, setSnapshotError] = useState<string>();
+  const snapshotRequest = useRef(0);
+
+  const selectScope = (nextScope: RankingScope) => {
+    snapshotRequest.current++;
+    setScope(nextScope);
+    setSnapshot(undefined);
+    setSnapshotState("idle");
+    setSnapshotError(undefined);
+  };
 
   const loadCompleted = async () => {
     setScopeListState((current) => (current === "ready" ? current : "loading"));
@@ -49,13 +58,20 @@ export function RankingsPage({ baseUrl }: RankingsPageProps) {
   }, [client]);
 
   const loadSnapshot = async (nextScope: RankingScope) => {
+    const request = ++snapshotRequest.current;
+    setSnapshot(undefined);
     setSnapshotState("loading");
     setSnapshotError(undefined);
     try {
       const response = await client.getRanking(nextScope);
+      if (request !== snapshotRequest.current) return;
+      if (!scopeMatches(response.snapshot.scope, nextScope)) {
+        throw new Error("Ranking response does not match the requested scope.");
+      }
       setSnapshot(response);
       setSnapshotState("ready");
     } catch (error) {
+      if (request !== snapshotRequest.current) return;
       setSnapshot(undefined);
       setSnapshotState("error");
       setSnapshotError(messageOf(error));
@@ -82,17 +98,17 @@ export function RankingsPage({ baseUrl }: RankingsPageProps) {
         testId="operator-form-rankings"
       >
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <TextField label="Game ID" value={scope.gameId} onChange={(value) => setScope((current) => ({ ...current, gameId: value }))} required />
+          <TextField label="Game ID" value={scope.gameId} onChange={(value) => selectScope({ ...scope, gameId: value })} required />
           <TextField
             label="Game Version"
             value={scope.gameVersion}
-            onChange={(value) => setScope((current) => ({ ...current, gameVersion: value }))}
+            onChange={(value) => selectScope({ ...scope, gameVersion: value })}
             required
           />
           <TextField
             label="Ruleset Version"
             value={scope.rulesetVersion}
-            onChange={(value) => setScope((current) => ({ ...current, rulesetVersion: value }))}
+            onChange={(value) => selectScope({ ...scope, rulesetVersion: value })}
             required
           />
           <button className="rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:opacity-90" type="submit">
@@ -108,16 +124,16 @@ export function RankingsPage({ baseUrl }: RankingsPageProps) {
                 const scopeId = scopeKey(item);
                 return (
                   <button
-                    key={scopeId}
+                    key={scopeIdentity(item)}
                     type="button"
                     data-testid={`ranking-scope-${scopeId}`}
                     className="rounded-full border border-black/15 bg-paper px-3 py-2 text-xs font-semibold uppercase tracking-wide text-black/70 transition hover:border-accent hover:text-accent"
                     onClick={() => {
-                      setScope(item);
+                      selectScope(item);
                       void loadSnapshot(item);
                     }}
                   >
-                    {item.gameId}@{item.gameVersion}
+                    {item.gameId}@{item.gameVersion} / {item.rulesetVersion}
                   </button>
                 );
               })}
@@ -215,7 +231,7 @@ function dedupeScopes(items: ResultListItem[]) {
       gameVersion: item.gameVersion,
       rulesetVersion: item.rulesetVersion,
     };
-    const key = scopeKey(scope);
+    const key = scopeIdentity(scope);
     if (seen.has(key)) {
       continue;
     }
@@ -223,6 +239,10 @@ function dedupeScopes(items: ResultListItem[]) {
     scopes.push(scope);
   }
   return scopes;
+}
+
+function scopeIdentity(scope: RankingScope) {
+  return JSON.stringify([scope.gameId, scope.gameVersion, scope.rulesetVersion]);
 }
 
 function scopeKey(scope: RankingScope) {
@@ -233,7 +253,7 @@ function isCompletedOfficial(item: ResultListItem) {
   return item.lifecycleState === "completed" && item.official;
 }
 
-function scopeMatches(item: ResultListItem, scope: RankingScope) {
+function scopeMatches(item: RankingScope, scope: RankingScope) {
   return item.gameId === scope.gameId && item.gameVersion === scope.gameVersion && item.rulesetVersion === scope.rulesetVersion;
 }
 

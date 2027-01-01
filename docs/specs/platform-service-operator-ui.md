@@ -330,3 +330,5 @@ games page、submissions page、requests page は、operator-facing write route 
 - rankings page は completed official run の scope または operator-selected scope から `GET /api/v1/rankings` を呼び、stored snapshot を read-only 表示してよい。加えて、既に読み込んだ authenticated completed-match records を `completed` かつ `official` と selected scope で絞り込み、stable な logical-match history として表示しなければならない。この history の loading/error/empty state は ranking snapshot panel の state を変更してはならない
 
 run detail page は follow-up action を visibility とともに提供してよい。
+
+認証済み Rankings 画面では、クイック選択にゲーム ID、正確なゲーム版、ルールセットを表示する。選択中の scope に属する公式対戦履歴と snapshot を表示し、切り替える前の応答が遅れて到着しても表示に反映しない。公式対戦履歴に現れない scope は手入力で照会できる。

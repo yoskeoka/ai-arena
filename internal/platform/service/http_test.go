@@ -685,6 +685,20 @@ func TestOperatorAPIRankingReadRoute(t *testing.T) {
 	if stored.Snapshot.LastAppliedRunID != "run-1" {
 		t.Fatalf("stored.Snapshot.LastAppliedRunID = %q, want %q", stored.Snapshot.LastAppliedRunID, "run-1")
 	}
+
+	auth, err := NewAuthService(AuthConfig{GitHubClientID: "test", GitHubClientSecret: "test"}, &memoryAuthStore{}, fakeGitHubAuthProvider{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	protected, err := NewOperatorAPI(commands, queries, general, newTestMatchRequestService(t, general, commands, NewInMemoryQueueStore()), DirectArtifactAccessIssuer{}, auth, rankings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anonymous := httptest.NewRecorder()
+	protected.Handler().ServeHTTP(anonymous, req)
+	if anonymous.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous ranking read status = %d, want %d", anonymous.Code, http.StatusUnauthorized)
+	}
 }
 
 func newTestGeneralSubmissionService(t *testing.T) *GeneralSubmissionService {
